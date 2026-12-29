@@ -96,7 +96,7 @@ Als installierte App bleibt der Bildschirm im Fokus-Modus und beim geführten La
 
 - Geänderte Dateien hochladen. Mit Internet laden beide Apps automatisch die neuste Version.
 - Erscheint eine neue Version nicht: App ganz schliessen und neu öffnen, wenn nötig zweimal.
-- Bei grösseren Änderungen in der jeweiligen `sw.js` die Zeile `const CACHE = …` hochzählen (Timo: `gymplan-v6`, Mia: `mia-v8`).
+- Bei grösseren Änderungen in der jeweiligen `sw.js` die Zeile `const CACHE = …` hochzählen (Timo: `gymplan-v7`, Mia: `mia-v8`).
 
 ## Dateien
 
