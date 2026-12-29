@@ -158,7 +158,7 @@ body.pl-open{overflow:hidden}
 .intro h2{font-size:32px}
 .intro ol{margin:0;padding-left:24px;display:flex;flex-direction:column;gap:10px;font-size:17px}
 .intro li::marker{color:var(--coral);font-weight:800}
-.intro .sec2{min-height:52px;border:2px solid var(--green);border-radius:14px;background:transparent;color:var(--green);font-weight:800}
+.sec2{min-height:52px;border:2px solid var(--green);border-radius:14px;background:transparent;color:var(--green);font-weight:800}
 
 .cfg h2{font-size:28px;margin-top:-4px}
 .lab3{font-weight:700;font-size:15px;margin-top:6px}
@@ -228,7 +228,10 @@ body.pl-open{overflow:hidden}
  <div class="tip"><h2>Einstellungen</h2>
   <label class="chk"><input type="checkbox" id="voice"> Sprachansage (Laufen, Gehen, Übungen)</label>
   <label class="chk"><input type="checkbox" id="sound"> Ton beim Wechsel</label>
-  <p class="soft" style="margin-top:8px">Auf dem iPhone ist der Ton nur hörbar, wenn der Stumm-Schalter aus ist. Während eines Laufs bleibt der Bildschirm an, wenn die App auf dem Home-Bildschirm installiert ist.</p>
+  <button class="sec2" data-voicetest style="width:100%;margin-top:8px">Sprachansage testen</button>
+  <p class="soft" id="voiceMsg" role="status" style="margin:6px 0 0"></p>
+  <p class="soft" style="margin-top:8px"><b>Keine Ansage auf dem iPhone?</b> Stummmodus ausschalten (Aktionstaste oder Kontrollzentrum), Lautstärke während der Test-Ansage mit den Seitentasten hochstellen. Unter Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen prüfen, ob eine deutsche Stimme geladen ist.</p>
+  <p class="soft">Auf dem iPhone ist der Ton nur hörbar, wenn der Stummmodus aus ist. Während eines Laufs bleibt der Bildschirm an, wenn die App auf dem Home-Bildschirm installiert ist.</p>
   <p class="soft">Deine Läufe werden nur auf diesem Gerät gespeichert. Kein Konto, keine Daten im Internet.</p>
   <p class="soft">Der Plan ersetzt keine ärztliche Beratung. Bei gesundheitlichen Fragen vor dem Start abklären lassen.</p>
  </div>

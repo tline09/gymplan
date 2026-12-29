@@ -5,8 +5,12 @@
 **Ich sehe noch die alte Version.**
 App ganz schliessen (vom unteren Rand nach oben wischen und die App wegwischen) und neu öffnen, wenn nötig zweimal. Mit Internet lädt die App immer die neuste Version.
 
-**Ich höre keinen Ton.**
-Der Stumm-Schalter am iPhone muss aus sein, die Lautstärke hoch. In den Einstellungen der App prüfen, ob Ton und (bei Mia) Sprachansage eingeschaltet sind. Bei Mia: In der Einführung oder unter «Tipps» die Ansage testen.
+**Ich höre keinen Ton oder keine Sprachansage.**
+- Stummmodus aus (iPhone 15 Pro und neuer: Aktionstaste oder Kontrollzentrum; ältere: Schalter an der Seite).
+- Bei Mia unter «Tipps» → «Sprachansage testen» tippen und dabei die Lautstärke mit den Seitentasten hochstellen.
+- Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen: prüfen, ob eine deutsche Stimme geladen ist.
+- In der App prüfen, ob Ton und Sprachansage eingeschaltet sind.
+- Die App in Safari öffnen (andere Browser auf dem iPhone können Ansagen blockieren).
 
 **Timer oder Ansage stoppen, wenn das Handy in der Tasche ist.**
 Das Handy nicht mit der Seitentaste sperren: Gesperrt kann das iPhone die App anhalten. Stattdessen den **Taschen-Modus** nutzen (Mia) und die App auf dem Home-Bildschirm installieren, damit der Bildschirm an bleibt.

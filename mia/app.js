@@ -247,17 +247,29 @@ function beep(times, freq) {
     }
   } catch (e) {}
 }
+// iPhone Safari drops an utterance that follows cancel() at once, and some listed voices do not work
+// in the browser. So: only cancel when something is speaking, speak a moment later, and prefer the
+// system's default German voice.
+function deVoice() {
+  try {
+    const vs = speechSynthesis.getVoices().filter(v => /^de/i.test(v.lang));
+    return vs.find(v => v.default) || vs.find(v => /^(Anna|Helena|Petra|Markus|Yannick|Martin)/.test(v.name)) || vs.find(v => v.localService) || null;
+  } catch (e) { return null; }
+}
 function speak(text) {
   const live = document.getElementById('live');
   if (live) { live.textContent = ''; setTimeout(() => { live.textContent = text; }, 50); }
   if (!state.voice || !('speechSynthesis' in window)) return;
   try {
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text), vs = speechSynthesis.getVoices();
-    u.lang = 'de-DE'; u.rate = 1;
-    const v = vs.find(x => /^de(-|_)CH/i.test(x.lang)) || vs.find(x => /^de/i.test(x.lang));
-    if (v) u.voice = v;
-    speechSynthesis.speak(u);
+    const ss = window.speechSynthesis;
+    const go = () => {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'de-DE'; u.rate = 1; u.volume = 1; u.pitch = 1;
+      const v = deVoice(); if (v) u.voice = v;
+      ss.speak(u);
+      if (ss.paused) ss.resume();
+    };
+    if (ss.speaking || ss.pending) { ss.cancel(); setTimeout(go, 150); } else go();
   } catch (e) {}
 }
 
@@ -395,7 +407,7 @@ document.addEventListener('click', e => {
   const pb = t.closest('[data-pl]');
   if (pb && G) { plAction(pb); return; }
   if (t.closest('[data-intro-ok]')) { state.intro = true; save(); document.getElementById('intro').hidden = true; BG.forEach(el => { el.inert = false; }); const g = document.querySelector('.go'); if (g) g.focus(); return; }
-  if (t.closest('[data-voicetest]')) { unlock(); const was = state.voice; state.voice = true; speak('Laufen. So klingt die Ansage.'); state.voice = was; beep(1, 990); return; }
+  if (t.closest('[data-voicetest]')) { unlock(); const was = state.voice; state.voice = true; speak('Laufen. So klingt die Ansage.'); state.voice = was; beep(1, 990); const m = document.getElementById('voiceMsg'); if (m) m.textContent = ('speechSynthesis' in window) ? 'Nichts gehört? Siehe Hinweise unten.' : 'Dieser Browser kann keine Sprachansage. Bitte Safari verwenden.'; return; }
   const gt = t.closest('[data-goto]');
   if (gt) { show(gt.dataset.goto); const er = document.getElementById(gt.dataset.top ? 'meinplan' : 'erfolge'); if (er) er.scrollIntoView(); return; }
   const cf = t.closest('[data-cfg]');
