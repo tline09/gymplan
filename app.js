@@ -234,7 +234,46 @@ function exportText(days, kicks) {
   return rows.join('\n');
 }
 
-window.GYM = { NAMES, RETIRED, phaseAt, LEGS, normalize, merge, canon, nSets, target, secs, numKg, numReps, fmtKg, advice, warning, series, exportText, normPrefs, normKick, showN, PROG, ALT, SCHEMA, DEFAULT_WEEK };
+// ---------- achievements (pure) ----------
+const monday = d => shift(d, -weekIdx(d));
+// Gym sessions per week (by Monday), from workouts with at least one finished set.
+function gymWeeks(days) {
+  const m = {};
+  for (const w of Object.values(days)) if (doneCount(w) > 0) { const k = monday(w.date); m[k] = (m[k] || 0) + 1; }
+  return m;
+}
+// Weeks in a row with 2 gym sessions; the running week counts once it has 2.
+function gymStreak(days, d) {
+  const m = gymWeeks(days); let k = monday(d), n = 0;
+  if ((m[k] || 0) < 2) k = shift(k, -7);
+  while ((m[k] || 0) >= 2) { n++; k = shift(k, -7); }
+  return n;
+}
+function maxGymStreak(days) {
+  const ks = Object.keys(gymWeeks(days)).sort(); let best = 0;
+  for (const k of ks) { let n = 0, x = k; while ((gymWeeks(days)[x] || 0) >= 2) { n++; x = shift(x, 7); } best = Math.max(best, n); }
+  return best;
+}
+const BADGES = [
+  ['first', 'Erstes Training', 'Der erste abgehakte Satz.'],
+  ['t10', '10 Trainings', 'Zehn Einheiten im Gym.'],
+  ['s4', '4 Wochen Serie', '4 Wochen hintereinander 2× Gym.'],
+  ['k20', '20× Kickboxen', 'Zwanzig Kickbox-Trainings eingetragen.'],
+  ['cyc', 'Ein ganzer Zyklus', '7 Wochen Training durchgezogen.'],
+  ['t25', '25 Trainings', 'Ein Vierteljahrhundert.'],
+  ['s8', '8 Wochen Serie', '8 Wochen hintereinander 2× Gym.'],
+  ['t50', '50 Trainings', 'Halbe Hundert.']
+];
+function badgesFor(days, kicks, cycle) {
+  const n = Object.values(days).filter(w => doneCount(w) > 0).length, ms = maxGymStreak(days);
+  const k = Object.values(kicks).filter(x => x && x.kind).length;
+  const lastD = Object.values(days).filter(w => doneCount(w) > 0).map(w => w.date).sort().pop();
+  const got = { first: n >= 1, t10: n >= 10, t25: n >= 25, t50: n >= 50, s4: ms >= 4, s8: ms >= 8, k20: k >= 20,
+    cyc: !!(cycle && lastD && daysBetween(cycle, lastD) >= 42 && n >= 10) };
+  return BADGES.filter(b => got[b[0]]).map(b => b[0]);
+}
+
+window.GYM = { NAMES, RETIRED, phaseAt, LEGS, normalize, merge, canon, nSets, target, secs, numKg, numReps, fmtKg, advice, warning, series, exportText, normPrefs, normKick, showN, PROG, ALT, SCHEMA, DEFAULT_WEEK, gymStreak, badgesFor, BADGES };
 if (!document.getElementById('v-a')) return; // loaded by a test, not the page
 
 // ---------- state ----------
@@ -474,7 +513,8 @@ function renderToday() {
     h = '<div class="hero ' + type + '">' + when + '<h2>' + esc(KINDS[k][0]) + '</h2><p>' + esc(KINDS[k][1]) + '</p>' + extra + '</div>' +
       '<div class="also"><span>Doch ins Gym?</span>' + ['a', 'b'].map(s => '<button class="' + (s === due ? 'sug' : '') + '" data-focus="' + s + '">' + esc(INFO[s][0]) + (s === due ? ' · dran' : '') + '</button>').join('') + '</div>';
   }
-  const ng = nextGym();
+  const ng = nextGym(), st = gymStreak(state.days, d), nb = badgesFor(state.days, state.kicks, state.cycle).length;
+  h += '<button class="pills" data-erfolge><span><b>' + st + '</b> ' + (st === 1 ? 'Woche' : 'Wochen') + ' in Serie</span><span><b>' + nb + '</b> von ' + BADGES.length + ' Abzeichen</span></button>';
   el.innerHTML = h +
     (ng && !gym ? '<p class="nextg">Nächstes Gym: <b>' + esc(fmtD(ng[0]) + ' · ' + INFO[ng[1]][0]) + '</b></p>' : '') +
     '<div class="sec"><div class="lab">Deine Woche</div><div class="wk">' + state.prefs.week.map((x, i) =>
@@ -645,7 +685,13 @@ function renderYear() {
     '<p class="note">Läufe zeichnest du am besten mit einer Lauf-App oder Uhr auf. Hier im Plan steht, was dran ist.</p></div>';
 }
 
-function renderAll() { const cs = document.getElementById('chartEx'); if (cs && !cs.contains(document.activeElement)) { const v = cs.value; cs.innerHTML = ''; fillChartSelect(); if (v && [...cs.options].some(o => o.value === v)) cs.value = v; } renderWeek(); renderSession('a'); renderSession('b'); renderHistory(); renderCycle(); renderKickToday(); renderYear(); renderToday(); }
+function renderBadges() {
+  const el = document.getElementById('badges');
+  if (!el) return;
+  const got = badgesFor(state.days, state.kicks, state.cycle);
+  el.innerHTML = BADGES.map(b => { const ok = got.includes(b[0]); return '<div class="badge' + (ok ? ' ok' : '') + '"><span class="medal" aria-hidden="true">' + (ok ? '★' : '·') + '</span><b>' + esc(b[1]) + '</b><span>' + esc(b[2]) + '</span>' + (ok ? '' : '<span class="sr"> (noch offen)</span>') + '</div>'; }).join('');
+}
+function renderAll() { const cs = document.getElementById('chartEx'); if (cs && !cs.contains(document.activeElement)) { const v = cs.value; cs.innerHTML = ''; fillChartSelect(); if (v && [...cs.options].some(o => o.value === v)) cs.value = v; } renderWeek(); renderSession('a'); renderSession('b'); renderHistory(); renderCycle(); renderKickToday(); renderYear(); renderToday(); renderBadges(); }
 
 // ---------- tabs ----------
 const TABS = TABV.map(v => document.getElementById('t-' + v));
@@ -780,7 +826,7 @@ const load = (v, x) => (v.kg != null ? fmtKg(v.kg) + ' kg × ' : '') + v.reps + 
 function openFocus(s) {
   if (!FX || !PLAN[s]) return;
   const order = PLAN[s].map((x, i) => i);
-  F = { s, order, pos: 0, rest: null, panel: '', warm: counts(s)[0] === 0, vk: '', vals: null, opener: document.activeElement };
+  F = { s, order, pos: 0, rest: null, panel: '', warm: counts(s)[0] === 0, vk: '', vals: null, opener: document.activeElement, before: badgesFor(state.days, state.kicks, state.cycle) };
   F.pos = order.findIndex(i => !exDone(s, i)); if (F.pos < 0) F.pos = order.length;
   if (tick) { clearInterval(tick); tick = null; T.hidden = true; }
   FX.hidden = false; document.body.classList.add('fx-open'); BG.forEach(el => { el.inert = true; });
@@ -806,7 +852,7 @@ function renderFocus(keep) {
   const s = F.s, w = peek(s);
   const dots = F.order.map((i, p) => {
     const a = setsOf(w, i), d = a.filter(y => y.done).length;
-    return '<button class="fx-dot' + (d === a.length ? ' ok' : d ? ' half' : '') + (p === F.pos && !F.rest && !F.warm ? ' on' : '') + '" data-f="jump" data-p="' + p + '" aria-label="' + esc(PLAN[s][i].name) + (d === a.length ? ', erledigt' : '') + '"></button>';
+    return '<button class="fx-dot' + (d === a.length ? ' ok' : d ? ' half' : '') + (p === F.pos && !F.rest && !F.warm ? ' on' : '') + '" data-f="jump" data-p="' + p + '" aria-label="' + esc(PLAN[s][i].name) + (d === a.length ? ', erledigt' : '') + '">' + (p + 1) + '</button>';
   }).join('');
   let body;
   if (F.warm) body = warmScreen();
@@ -840,7 +886,9 @@ function setScreen(i) {
     stepper('kg', v.kg == null ? 'ohne' : fmtKg(v.kg), v.kg == null ? 'Gewicht' : 'kg', 'Gewicht') +
     stepper('reps', String(v.reps), (tg.unit === 's' ? 'Sekunden' : 'Wdh.') + (side ? ' ' + side : '') + ' · Ziel ' + tg.text, tg.unit === 's' ? 'Sekunden' : 'Wiederholungen') +
     '<button class="fx-go" data-f="done" data-autofocus>Satz geschafft</button>' +
-    (a && a.tip ? '<p class="fx-tip">' + esc(a.tip) + '</p>' : '') +
+    (v.kg == null && !lastWith(x.k) && PROG[x.k] && (PROG[x.k].type === 'dbl' || PROG[x.k].type === 'kg')
+      ? '<p class="fx-tip">Erstes Mal: Wähle ein Gewicht, mit dem du das Ziel sauber schaffst und noch 1–2 Wdh. übrig wären. Tippe auf die Zahl, um sie einzutippen. Ab dann füllt die App aus.</p>'
+      : (a && a.tip ? '<p class="fx-tip">' + esc(a.tip) + '</p>' : '')) +
     '<div class="fx-row"><button class="fx-sm" data-f="panel" data-v="how" aria-expanded="' + (F.panel === 'how') + '">So geht’s</button>' +
     '<button class="fx-sm" data-f="panel" data-v="busy" aria-expanded="' + (F.panel === 'busy') + '">Gerät besetzt?</button></div>' +
     (F.panel === 'how' ? '<div class="fx-panel"><ul>' + x.cues.map(cu => '<li>' + esc(cu) + '</li>').join('') + '</ul><p><b>Fürs Kickboxen:</b> ' + esc(x.why) + '</p><p class="fx-small">Pause nach jedem Satz: ' + esc(x.pause) + '</p></div>' : '') +
@@ -864,7 +912,9 @@ function restScreen() {
 }
 function finishScreen() {
   const s = F.s, w = peek(s), [done, tot] = counts(s);
-  return '<div class="fx-main fx-fin"><div class="fx-big">Geschafft!</div><p>' + done + ' von ' + tot + ' Sätzen · ' + esc(INFO[s][0]) + '</p>' +
+  const fresh = badgesFor(state.days, state.kicks, state.cycle).filter(b => !F.before.includes(b)), st = gymStreak(state.days, today());
+  return '<div class="fx-main fx-fin"><div class="fx-big">Geschafft!</div><p>' + done + ' von ' + tot + ' Sätzen · ' + esc(INFO[s][0]) + (st ? ' · ' + st + ' ' + (st === 1 ? 'Woche' : 'Wochen') + ' in Serie' : '') + '</p>' +
+    fresh.map(id => { const b = BADGES.find(x => x[0] === id); return '<div class="newb"><span aria-hidden="true">★</span><b>Neues Abzeichen: ' + esc(b[1]) + '</b><span>' + esc(b[2]) + '</span></div>'; }).join('') +
     '<div class="feel"><div class="lab">Wie war’s?</div><div class="feelrow" role="group" aria-label="Gefühl">' +
     [1, 2, 3, 4, 5].map(f => '<button class="fb" data-feel="' + s + '" data-fv="' + f + '" aria-pressed="' + (w.feel === f) + '"><b>' + f + '</b>' + FEEL[f] + '</button>').join('') + '</div></div>' +
     (s === 'b' ? '<button class="fx-sm" data-f="fin">Runden-Finisher starten (optional)</button>' : '') +
@@ -986,6 +1036,8 @@ document.addEventListener('click', e => {
   if (fa && F) { focusAction(fa); return; }
   const fo = t.closest('[data-focus]');
   if (fo) { openFocus(fo.dataset.focus); return; }
+  if (t.closest('[data-erfolge]')) { show('verlauf'); const b = document.getElementById('erfolge'); if (b) b.scrollIntoView(); return; }
+  if (t.closest('[data-intro-ok]')) { try { localStorage.setItem('gymplan-intro', '1'); } catch (err) {} document.getElementById('intro').hidden = true; BG0.forEach(el => { el.inert = false; }); const g = document.querySelector('#v-heute .go'); if (g) g.focus(); return; }
   const vw = t.closest('[data-view]');
   if (vw) { show(vw.dataset.view); scrollTo(0, 0); return; }
   if (t.closest('[data-gl]')) { show('uebersicht'); const g = document.getElementById('begriffe'), h = g.querySelector('h2'); g.scrollIntoView(); h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); return; }
@@ -1099,5 +1151,14 @@ fillChartSelect();
 renderAll();
 show(location.hash.slice(1) || 'heute');
 addEventListener('hashchange', () => show(location.hash.slice(1)));
+// First start: a short introduction.
+const BG0 = [...document.querySelectorAll('body > header, body > nav, body > main')];
+try {
+  const it = document.getElementById('intro');
+  if (it && !localStorage.getItem('gymplan-intro') && !Object.values(state.days).some(w => doneCount(w) > 0)) {
+    it.hidden = false; BG0.forEach(el => { el.inert = true; });
+    const b = it.querySelector('[data-intro-ok]'); if (b) b.focus();
+  }
+} catch (e) {}
 connect();
 })();

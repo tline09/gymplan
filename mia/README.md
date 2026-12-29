@@ -25,6 +25,7 @@ Adresse in **Safari** öffnen → Teilen → **Zum Home-Bildschirm**. Einmal mit
 | `index.html` | Seite, Gestaltung, Tipps |
 | `app.js` | Logik: Heute, geführter Lauf, Dehnen, Plan |
 | `plan.js` | Die 42 Wochen mit allen Läufen |
+| `yoga-art.js` | Zeichnungen der Dehnübungen |
 | `sw.js` | Offline-Betrieb (mit Internet immer die neuste Version) |
 | `manifest.webmanifest`, `icons/` | App-Name und Icons |
 | `bricolage-800.woff2`, `bricolage-OFL.txt` | Schrift Bricolage Grotesque und ihre Lizenz (SIL Open Font License) |

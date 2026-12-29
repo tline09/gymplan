@@ -26,7 +26,11 @@ Die beiden Apps sind unabhängig: Jede speichert ihre Daten nur auf dem eigenen 
 - Gewicht und Wiederholungen sind vom letzten Mal vorausgefüllt. Ist eine Steigerung dran, steht das neue Gewicht schon drin. Anpassen mit + / − oder Antippen der Zahl.
 - «Satz geschafft» startet die Pause automatisch: Der Bildschirm wird dunkel, ein Ring läuft ab, am Ende piepst und vibriert es.
 - «Gerät besetzt?»: «Später machen» (Übung kommt am Schluss) oder die Alternative.
-- «So geht's» zeigt die Technik-Punkte. Am Schluss: «Geschafft!» und wie es sich angefühlt hat.
+- Oben zeigen nummerierte Kreise die 7 Übungen (rot = fertig); antippen springt hin.
+- Beim ersten Mal ohne Verlauf erklärt ein Hinweis, wie du das Startgewicht wählst.
+- «So geht's» zeigt die Technik-Punkte. Am Schluss: «Geschafft!», neue Abzeichen und wie es sich angefühlt hat.
+
+**Erfolge:** Wochen-Serie (Wochen hintereinander mit 2× Gym) und 8 Abzeichen (z. B. 10 Trainings, 4 Wochen Serie, 20× Kickboxen, ein ganzer Zyklus). Anzeige auf «Heute», alle Abzeichen unter «Verlauf». Beim ersten Start erklärt eine kurze Einführung die App.
 
 **Trainingslogik**
 - Zwei Ganzkörper-Einheiten (A und B) mit je 7 Übungen, meist 8–12 Wiederholungen.
@@ -44,9 +48,13 @@ Die beiden Apps sind unabhängig: Jede speichert ihre Daten nur auf dem eigenen 
 - **Plan:** Alle 42 Wochen nach Phasen, mit Häkchen und Fortschritt.
 - **Tipps:** Tempo, Familie und Job, Schmerzen, Ausrüstung, Renntag, Einstellungen (Sprachansage, Ton).
 
-**Geführter Lauf:** Grosse Anzeige LAUFEN, GEHEN oder ZÜGIG mit Countdown. Bei jedem Wechsel gibt es eine Sprachansage, einen Ton und eine Vibration, das Handy kann also in der Tasche bleiben. Am Ende wird der Lauf automatisch abgehakt.
+**Geführter Lauf:** Grosse Anzeige LAUFEN, GEHEN oder ZÜGIG mit Countdown. Bei jedem Wechsel gibt es eine Sprachansage, einen Ton und eine Vibration. Am Ende wird der Lauf automatisch abgehakt.
 
-**Dehnen & Yoga:** 12 Übungen in etwa 8 Minuten, mit Ansage. Die App schlägt sie nach jedem Lauf vor.
+**Taschen-Modus:** Beim Lauf auf «Taschen-Modus» tippen: Der Bildschirm wird schwarz und reagiert nicht auf Berührungen, Timer und Ansage laufen weiter. Zum Entsperren den Knopf 2 Sekunden halten. Das Handy nicht mit der Seitentaste sperren, sonst kann das iPhone Timer und Ansage anhalten.
+
+**Dehnen & Yoga:** 12 Übungen in etwa 8 Minuten, jede mit Zeichnung und Ansage. Die App schlägt sie nach jedem Lauf vor.
+
+**Abzeichen und Serie:** Wochen in Serie (mind. 2 Läufe pro Woche) und 11 Abzeichen, vom ersten Lauf über 20 min am Stück, 5, 10, 15 und 18 km bis «Im Ziel!». Beim ersten Start begrüsst eine kurze Einführung Mia und lässt sie die Sprachansage testen.
 
 **Der Plan (42 Wochen ab Mo 4.1.2027)**
 
@@ -79,7 +87,7 @@ Als installierte App bleibt der Bildschirm im Fokus-Modus und beim geführten La
 
 - Geänderte Dateien hochladen. Mit Internet laden beide Apps automatisch die neuste Version.
 - Erscheint eine neue Version nicht: App ganz schliessen und neu öffnen, wenn nötig zweimal.
-- Bei grösseren Änderungen in der jeweiligen `sw.js` die Zeile `const CACHE = …` hochzählen (Timo: `gymplan-v3`, Mia: `mia-v1`).
+- Bei grösseren Änderungen in der jeweiligen `sw.js` die Zeile `const CACHE = …` hochzählen (Timo: `gymplan-v4`, Mia: `mia-v2`).
 
 ## Dateien
 
@@ -95,6 +103,7 @@ Als installierte App bleibt der Bildschirm im Fokus-Modus und beim geführten La
     ├── index.html      Seite, Gestaltung, Tipps
     ├── app.js          Logik: Heute, geführter Lauf, Dehnen, Plan
     ├── plan.js         Die 42 Wochen mit allen Läufen
+    ├── yoga-art.js     Zeichnungen der Dehnübungen
     ├── sw.js           Offline-Betrieb
     ├── manifest.webmanifest, icons/   App-Name und Icons
     └── bricolage-800.woff2, bricolage-OFL.txt   Schrift Bricolage Grotesque und Lizenz

@@ -16,26 +16,27 @@ const fmtT = s => Math.floor(s / 60) + ':' + pad(Math.floor(s % 60));
 const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
 const KIND = { e: 'Locker', q: 'Zügig', l: 'Langer Lauf', race: 'Renntag' };
 const SEG = { walk: 'Gehen', run: 'Laufen', fast: 'Zügig', yoga: 'Dehnen' };
+const YART = window.YART || {};
 const ALLRUNS = {};
 P.weeks.forEach(w => w.runs.forEach(r => { ALLRUNS[r.id] = r; }));
 
 // Stretching and yoga after the run: about 8 minutes.
 const YOGA = [
-  ['yoga', 30, 'Wade links', 'Hände an die Wand, linkes Bein gestreckt nach hinten, Ferse in den Boden.'],
-  ['yoga', 30, 'Wade rechts', 'Seite wechseln: rechtes Bein nach hinten, Ferse unten.'],
-  ['yoga', 30, 'Oberschenkel vorne links', 'Stehend die linke Ferse zum Po ziehen, Knie zeigt nach unten.'],
-  ['yoga', 30, 'Oberschenkel vorne rechts', 'Seite wechseln, ruhig atmen.'],
-  ['yoga', 40, 'Tiefer Ausfallschritt links', 'Linker Fuss vorne, rechtes Knie am Boden, Hüfte sanft nach vorne schieben.'],
-  ['yoga', 40, 'Tiefer Ausfallschritt rechts', 'Seite wechseln: rechter Fuss vorne.'],
-  ['yoga', 45, 'Herabschauender Hund', 'Hände und Füsse am Boden, Po nach oben, Fersen abwechselnd Richtung Boden.'],
-  ['yoga', 45, 'Taube links', 'Linkes Bein angewinkelt vor dir, rechtes nach hinten gestreckt. Oberkörper sinken lassen.'],
-  ['yoga', 45, 'Taube rechts', 'Seite wechseln: rechtes Bein vorne.'],
-  ['yoga', 40, 'Liegende Drehung links', 'Auf dem Rücken, beide Knie nach links, Blick nach rechts.'],
-  ['yoga', 40, 'Liegende Drehung rechts', 'Knie nach rechts, Blick nach links.'],
-  ['yoga', 60, 'Kind', 'Knie am Boden, Po auf die Fersen, Arme lang nach vorne. Einfach atmen.']
+  ['yoga', 30, 'Wade links', 'Hände an die Wand, linkes Bein gestreckt nach hinten, Ferse in den Boden.', 'calf', 1],
+  ['yoga', 30, 'Wade rechts', 'Seite wechseln: rechtes Bein nach hinten, Ferse unten.', 'calf', 0],
+  ['yoga', 30, 'Oberschenkel vorne links', 'Stehend die linke Ferse zum Po ziehen, Knie zeigt nach unten.', 'quad', 1],
+  ['yoga', 30, 'Oberschenkel vorne rechts', 'Seite wechseln, ruhig atmen.', 'quad', 0],
+  ['yoga', 40, 'Tiefer Ausfallschritt links', 'Linker Fuss vorne, rechtes Knie am Boden, Hüfte sanft nach vorne schieben.', 'lunge', 1],
+  ['yoga', 40, 'Tiefer Ausfallschritt rechts', 'Seite wechseln: rechter Fuss vorne.', 'lunge', 0],
+  ['yoga', 45, 'Herabschauender Hund', 'Hände und Füsse am Boden, Po nach oben, Fersen abwechselnd Richtung Boden.', 'dog', 0],
+  ['yoga', 45, 'Taube links', 'Linkes Bein angewinkelt vor dir, rechtes nach hinten gestreckt. Oberkörper sinken lassen.', 'pigeon', 1],
+  ['yoga', 45, 'Taube rechts', 'Seite wechseln: rechtes Bein vorne.', 'pigeon', 0],
+  ['yoga', 40, 'Liegende Drehung links', 'Auf dem Rücken, beide Knie nach links, Blick nach rechts.', 'twist', 1],
+  ['yoga', 40, 'Liegende Drehung rechts', 'Knie nach rechts, Blick nach links.', 'twist', 0],
+  ['yoga', 60, 'Kind', 'Knie am Boden, Po auf die Fersen, Arme lang nach vorne. Einfach atmen.', 'child', 0]
 ];
 
-let state = { done: {}, yoga: [], voice: true, sound: true, view: 'heute' };
+let state = { done: {}, yoga: [], voice: true, sound: true, intro: false, view: 'heute' };
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || 'null');
   if (s && typeof s === 'object') {
@@ -43,14 +44,47 @@ try {
     if (Array.isArray(s.yoga)) state.yoga = s.yoga.filter(isDate).slice(-400);
     if (typeof s.voice === 'boolean') state.voice = s.voice;
     if (typeof s.sound === 'boolean') state.sound = s.sound;
+    state.intro = s.intro === true;
   }
 } catch (e) {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ done: state.done, yoga: state.yoga, voice: state.voice, sound: state.sound })); } catch (e) {} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ done: state.done, yoga: state.yoga, voice: state.voice, sound: state.sound, intro: state.intro })); } catch (e) {} };
 
 const first = P.weeks.length ? P.weeks[0].mon : today();
 const weekNo = d => Math.min(Math.max(Math.floor(between(first, d) / 7) + 1, 1), P.weeks.length);
 const curWeek = () => P.weeks[weekNo(today()) - 1];
 const nextRun = w => w.runs.find(r => !state.done[r.id]) || null;
+// ---------- achievements ----------
+const runOk = id => !!state.done[id];
+const weekDone = w => w.runs.filter(r => runOk(r.id)).length;
+// Weeks in a row with at least 2 runs, up to this week (this week counts once it has 2).
+function streak(cur) {
+  let n = 0, k = cur;
+  if (weekDone(P.weeks[k - 1]) < 2) k--;
+  for (; k >= 1 && weekDone(P.weeks[k - 1]) >= 2; k--) n++;
+  return n;
+}
+const longest = () => Math.max(0, ...Object.keys(state.done).map(id => ALLRUNS[id].km || 0));
+const contMin = () => Math.max(0, ...Object.keys(state.done).map(id => Math.max(0, ...ALLRUNS[id].seg.filter(x => x[0] === 'run').map(x => x[1] / 60))));
+function maxStreak() { let best = 0, n = 0; for (const w of P.weeks) { n = weekDone(w) >= 2 ? n + 1 : 0; best = Math.max(best, n); } return best; }
+const BADGES = [
+  ['first', 'Erster Lauf', 'Der Anfang ist gemacht.', () => Object.keys(state.done).length > 0],
+  ['week', 'Erste ganze Woche', 'Alle 3 Läufe einer Woche.', () => P.weeks.some(w => weekDone(w) === w.runs.length)],
+  ['c20', '20 min am Stück', 'Ohne Gehpause gelaufen.', () => contMin() >= 20],
+  ['s4', '4 Wochen Serie', '4 Wochen hintereinander mind. 2 Läufe.', () => maxStreak() >= 4],
+  ['k5', '5 km', 'Der erste lange Lauf in km.', () => longest() >= 5],
+  ['y10', '10× gedehnt', 'Zehnmal Dehnen & Yoga.', () => state.yoga.length >= 10],
+  ['k10', '10 km', 'Zweistellig!', () => longest() >= 10],
+  ['half', 'Halbzeit', 'Woche 21 erreicht.', () => P.weeks.slice(20).some(w => weekDone(w) > 0)],
+  ['k15', '15 km', 'Die Ausdauer ist da.', () => longest() >= 15],
+  ['k18', '18 km', 'Der längste Trainingslauf.', () => longest() >= 18],
+  ['race', 'Im Ziel!', 'Halbmarathon Lausanne.', () => Object.keys(state.done).some(id => ALLRUNS[id].k === 'race')]
+];
+const earned = () => BADGES.filter(b => b[3]()).map(b => b[0]);
+function badgeGrid() {
+  const got = earned();
+  return '<div class="badges">' + BADGES.map(b => { const ok = got.includes(b[0]); return '<div class="badge' + (ok ? ' ok' : '') + '"><span class="medal" aria-hidden="true">' + (ok ? '★' : '·') + '</span><b>' + esc(b[1]) + '</b><span>' + esc(b[2]) + '</span>' + (ok ? '' : '<span class="sr"> (noch offen)</span>') + '</div>'; }).join('') + '</div>';
+}
+
 let picked = null; // the run chosen on «Heute», else the next open one
 
 // ---------- Heute ----------
@@ -82,6 +116,8 @@ function renderToday() {
       (ok ? '<p class="okline">✓ Erledigt am ' + esc(fmtD(ok)) + '</p><button class="lnk" data-undo="' + r.id + '">Doch nicht erledigt</button>'
         : '<button class="go" data-run="' + r.id + '">Lauf starten</button><button class="lnk" data-mark="' + r.id + '">Schon gelaufen, nur abhaken</button>') + '</div>';
   }
+  const st = streak(w.n), nb = earned().length;
+  h += '<button class="pills" data-goto="plan"><span><b>' + st + '</b> ' + (st === 1 ? 'Woche' : 'Wochen') + ' in Serie</span><span><b>' + nb + '</b> von ' + BADGES.length + ' Abzeichen</span></button>';
   h += '<button class="card yoga" data-yoga><span class="eyebrow">Nach dem Lauf</span><b>Dehnen &amp; Yoga · 8 min</b><span>12 Übungen mit Ansage, auch an Tagen ohne Lauf gut.</span></button>' +
     '<p class="soft small">Nur Zeit für 2 Läufe? Dann den langen Lauf ★ und einen lockeren.</p>';
   el.innerHTML = h;
@@ -96,6 +132,7 @@ function renderPlan() {
   P.weeks.forEach(w => { if (!groups.length || groups[groups.length - 1].id !== w.phase) groups.push({ id: w.phase, weeks: [] }); groups[groups.length - 1].weeks.push(w); });
   const total = Object.keys(state.done).length, all = P.weeks.reduce((a, w) => a + w.runs.length, 0);
   el.innerHTML = '<div class="card"><span class="eyebrow">Dein Weg</span><div class="bar"><div style="width:' + (total / all * 100).toFixed(1) + '%"></div></div><p class="meta">' + total + ' von ' + all + ' Läufen erledigt · ' + state.yoga.length + '× gedehnt</p></div>' +
+    '<h2 class="hh" id="erfolge">Abzeichen</h2>' + badgeGrid() + '<h2 class="hh">Alle Wochen</h2>' +
     groups.map(g => {
       const ph = P.phases[g.id] || ['', ''], open = g.weeks.some(w => w.n === cur);
       return '<details class="phase"' + (open ? ' open' : '') + '><summary><b>' + esc(ph[0]) + '</b><span>' + esc(fmtS(g.weeks[0].mon) + ' – ' + fmtS(shift(g.weeks[g.weeks.length - 1].mon, 6))) + '</span></summary><p class="soft">' + esc(ph[1]) + '</p>' +
@@ -167,7 +204,7 @@ let G = null, gTick = null, wake = null;
 function openPlayer(kind, id) {
   const segs = kind === 'yoga' ? YOGA : (ALLRUNS[id] || {}).seg;
   if (!PL || !segs || !segs.length) return;
-  G = { kind, id, segs, i: 0, end: 0, left: segs[0][1], paused: false, finished: false, opener: document.activeElement, half: false };
+  G = { kind, id, segs, i: 0, end: 0, left: segs[0][1], paused: false, finished: false, opener: document.activeElement, half: false, pocket: false, before: earned() };
   PL.hidden = false; document.body.classList.add('pl-open'); BG.forEach(el => { el.inert = true; });
   try {
     const pol = document.permissionsPolicy || document.featurePolicy;
@@ -200,14 +237,17 @@ function finish() {
   if (G.kind === 'run' && !state.done[G.id]) { state.done[G.id] = today(); }
   if (G.kind === 'yoga') state.yoga.push(today());
   save(); beep(3, 880);
+  G.pocket = false;
+  G.fresh = earned().filter(b => !G.before.includes(b));
   speak(G.kind === 'yoga' ? 'Fertig. Gut gemacht.' : 'Geschafft! Super gemacht.');
   renderPlayer();
 }
 function tick() {
   if (!G || G.paused || G.finished) return;
   const left = Math.max(0, (G.end - Date.now()) / 1000), s = G.segs[G.i];
-  const t = document.getElementById('plT'), b = document.getElementById('plBar');
+  const t = document.getElementById('plT'), b = document.getElementById('plBar'), pt = document.getElementById('pkT');
   if (t) t.textContent = fmtT(Math.ceil(left));
+  if (pt) pt.textContent = fmtT(Math.ceil(left));
   if (b) b.style.width = (100 * (1 - left / s[1])).toFixed(1) + '%';
   if (!G.half && s[1] >= 600 && left <= s[1] / 2) { G.half = true; speak('Halbzeit. Noch ' + Math.round(left / 60) + ' Minuten.'); }
   if (left > 0) return;
@@ -221,10 +261,12 @@ function renderPlayer() {
   if (G.finished) {
     body = '<div class="pl-fin"><div class="pl-big">' + (G.kind === 'yoga' ? 'Fertig!' : 'Geschafft!') + '</div>' +
       '<p>' + (G.kind === 'yoga' ? 'Gut gedehnt. Deine Beine sagen danke.' : esc(run.title) + ' ist abgehakt.') + '</p>' +
+      (G.fresh && G.fresh.length ? '<div class="newb">' + G.fresh.map(id => { const b = BADGES.find(x => x[0] === id); return '<div><span aria-hidden="true">★</span><b>Neues Abzeichen: ' + esc(b[1]) + '</b><span>' + esc(b[2]) + '</span></div>'; }).join('') + '</div>' : '') +
       (G.kind === 'run' ? '<button class="go alt" data-pl="yoga">Jetzt dehnen · 8 min</button>' : '') +
       '<button class="go" data-pl="close" data-autofocus>Fertig</button></div>';
   } else {
-    body = '<div class="pl-main t-' + s[0] + '"><div class="pl-type">' + esc(SEG[s[0]]) + '</div><div class="pl-label">' + esc(s[2]) + '</div>' +
+    const art = G.kind === 'yoga' && YART[s[4]] ? '<div class="pl-art' + (s[5] ? ' mir' : '') + '">' + YART[s[4]] + '</div>' : '';
+    body = '<div class="pl-main t-' + s[0] + '">' + art + '<div class="pl-type">' + esc(SEG[s[0]]) + '</div><div class="pl-label">' + esc(s[2]) + '</div>' +
       (G.kind === 'yoga' ? '<p class="pl-cue">' + esc(s[3]) + '</p>' : '') +
       '<div class="pl-time" id="plT" role="timer">' + fmtT(Math.ceil(G.left)) + '</div><div class="pl-bar"><div id="plBar"></div></div>' +
       (run && run.km && s[0] === 'run' ? '<p class="pl-cue">Die Zeit ist ein Richtwert. Hast du die km früher, tippe auf «Weiter».</p>' : '') +
@@ -232,15 +274,41 @@ function renderPlayer() {
       '<p class="pl-rest">Abschnitt ' + (G.i + 1) + ' von ' + G.segs.length + ' · danach noch ' + fmtT(totalLeft) + '</p></div>' +
       '<div class="pl-ctrl"><button class="pl-b" data-pl="pause" data-autofocus>' + (G.paused ? 'Weiter laufen' : 'Pause') + '</button>' +
       '<button class="pl-b" data-pl="next">' + (nx ? 'Weiter ›' : 'Fertig ✓') + '</button></div>' +
-      '<button class="pl-x" data-pl="stop">Beenden</button>';
+      (G.kind === 'run' ? '<button class="pl-pocket" data-pl="pocket">Taschen-Modus<span>Bildschirm schwarz, Tippen gesperrt</span></button>' : '') +
+      '<button class="pl-x" data-pl="stop">Beenden</button>' +
+      (G.pocket ? '<div class="pocket" id="pocket"><div class="pk-type">' + esc(SEG[s[0]]) + '</div><div class="pk-time" id="pkT">' + fmtT(Math.ceil(G.left)) + '</div>' +
+        '<div class="pk-next">' + (nx ? 'Danach: ' + esc(nx[2]) : 'Danach: fertig') + '</div>' +
+        '<button class="pk-hold" id="pkHold" aria-label="Zum Entsperren 2 Sekunden halten"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" class="bg"/><circle cx="50" cy="50" r="44" class="fg" id="pkRing"/></svg><span>Halten</span></button>' +
+        '<div class="pk-hint">Zum Entsperren 2 Sekunden halten</div></div>' : '');
   }
   PL.innerHTML = '<div class="pl-in' + (G.finished ? ' fin' : '') + '"><div class="pl-top"><span>' + esc(G.kind === 'yoga' ? 'Dehnen & Yoga' : run.title) + '</span>' +
     '<button class="pl-close" data-pl="stop" aria-label="Schliessen">✕</button></div>' + body + '</div>';
-  const a = PL.querySelector('[data-autofocus]');
+  const a = G.pocket ? document.getElementById('pkHold') : PL.querySelector('[data-autofocus]');
   if (a) a.focus({ preventScroll: true });
 }
+// Pocket mode: everything is locked except holding the unlock button for 2 seconds.
+let holdT = null, holdStart = 0;
+function holdBegin(e) {
+  if (!G || !G.pocket || holdT) return;
+  if (e) e.preventDefault();
+  holdStart = Date.now();
+  holdT = setInterval(() => {
+    const p = Math.min((Date.now() - holdStart) / 2000, 1), ring = document.getElementById('pkRing');
+    if (ring) ring.style.strokeDashoffset = (276.5 * (1 - p)).toFixed(1);
+    if (p >= 1) { holdEnd(); G.pocket = false; speak('Entsperrt'); renderPlayer(); }
+  }, 40);
+}
+function holdEnd() {
+  clearInterval(holdT); holdT = null;
+  const ring = document.getElementById('pkRing'); if (ring) ring.style.strokeDashoffset = '276.5';
+}
+PL.addEventListener('pointerdown', e => { if (G && G.pocket) { if (e.target.closest('#pkHold')) holdBegin(e); else e.preventDefault(); } });
+PL.addEventListener('pointerup', holdEnd); PL.addEventListener('pointercancel', holdEnd); PL.addEventListener('pointerleave', holdEnd);
+PL.addEventListener('contextmenu', e => { if (G && G.pocket) e.preventDefault(); });
 function plAction(b) {
   const a = b.dataset.pl;
+  if (G.pocket) return; // locked
+  if (a === 'pocket') { G.pocket = true; speak('Taschen-Modus. Zum Entsperren halten.'); return renderPlayer(); }
   if (a === 'close') return closePlayer();
   if (a === 'yoga') { closePlayer(); return openPlayer('yoga'); }
   if (a === 'stop') {
@@ -259,8 +327,13 @@ function plAction(b) {
 // ---------- events ----------
 document.addEventListener('click', e => {
   const t = e.target;
+  if (G && G.pocket) { e.preventDefault(); return; }
   const pb = t.closest('[data-pl]');
   if (pb && G) { plAction(pb); return; }
+  if (t.closest('[data-intro-ok]')) { state.intro = true; save(); document.getElementById('intro').hidden = true; BG.forEach(el => { el.inert = false; }); const g = document.querySelector('.go'); if (g) g.focus(); return; }
+  if (t.closest('[data-voicetest]')) { unlock(); const was = state.voice; state.voice = true; speak('Laufen. So klingt die Ansage.'); state.voice = was; beep(1, 990); return; }
+  const gt = t.closest('[data-goto]');
+  if (gt) { show(gt.dataset.goto); const er = document.getElementById('erfolge'); if (er) er.scrollIntoView(); return; }
   const tab = t.closest('[role=tab]');
   if (tab) { show(tab.dataset.v); scrollTo(0, 0); return; }
   const pk = t.closest('[data-pick]');
@@ -273,12 +346,17 @@ document.addEventListener('click', e => {
   const un = t.closest('[data-undo]');
   if (un) { delete state.done[un.dataset.undo]; picked = un.dataset.undo; save(); renderAll(); return; }
 });
+document.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') holdEnd(); });
 document.addEventListener('change', e => {
   if (e.target.id === 'voice') { state.voice = e.target.checked; save(); if (state.voice) speak('Sprachansage ist an.'); }
   if (e.target.id === 'sound') { state.sound = e.target.checked; save(); if (state.sound) { unlock(); beep(1, 880); } }
 });
 document.addEventListener('keydown', e => {
   if (!G) return;
+  if (G.pocket) {
+    if ((e.key === ' ' || e.key === 'Enter') && e.target.id === 'pkHold') { if (!e.repeat) holdBegin(e); else e.preventDefault(); return; }
+    if (e.key !== 'Tab') { e.preventDefault(); return; }
+  }
   if (e.key === 'Escape') { e.preventDefault(); if (G.finished) closePlayer(); return; }
   if (e.key === 'Tab') {
     const f = [...PL.querySelectorAll('button')];
@@ -291,8 +369,12 @@ let shown = today();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && today() !== shown) { shown = today(); picked = null; renderAll(); } });
 if ('speechSynthesis' in window) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); } catch (e) {} }
 
-window.MIA = { weekNo, ALLRUNS, YOGA, nextRun };
+window.MIA = { weekNo, ALLRUNS, YOGA, nextRun, streak, earned, BADGES, state };
 renderAll();
+if (!state.intro && !Object.keys(state.done).length) {
+  const it = document.getElementById('intro');
+  if (it) { it.hidden = false; BG.forEach(el => { el.inert = true; }); const b = it.querySelector('[data-intro-ok]'); if (b) b.focus(); }
+}
 show(location.hash.slice(1) || 'heute');
 addEventListener('hashchange', () => show(location.hash.slice(1)));
 })();

@@ -119,6 +119,46 @@ body.pl-open{overflow:hidden}
 .pl-fin{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:20px 16px;text-align:center}
 .pl-big{font-family:var(--disp);font-weight:800;font-size:68px;line-height:1;color:var(--green)}
 .pl-fin p{margin:0 0 10px;font-size:18px;color:var(--soft)}
+
+.pills{display:flex;gap:8px;width:100%;border:0;background:transparent;padding:0;margin:0 0 12px;text-align:left}
+.pills span{flex:1;background:var(--card);border-radius:14px;padding:10px 12px;font-size:14px;color:var(--soft)}
+.pills b{display:block;font-family:var(--disp);font-weight:800;font-size:26px;line-height:1.1;color:var(--green)}
+.hh{font-size:24px;margin:18px 0 10px}
+.badges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.badge{background:var(--card);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:2px;opacity:.55}
+.badge.ok{opacity:1;box-shadow:inset 0 0 0 2px var(--green)}
+.badge .medal{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--sand);font-size:18px;font-weight:800;margin-bottom:4px}
+.badge.ok .medal{background:var(--coral);color:#fff}
+.badge b{font-size:15px}
+.badge span:last-child,.badge>span:nth-of-type(2){font-size:13px;color:var(--soft)}
+.newb{display:flex;flex-direction:column;gap:8px;margin-bottom:6px}
+.newb div{background:var(--coral2);border-radius:14px;padding:12px;display:grid;grid-template-columns:36px 1fr;gap:0 10px;text-align:left;align-items:center}
+.newb div>span:first-child{grid-row:span 2;width:36px;height:36px;border-radius:50%;background:var(--coral);color:#fff;display:grid;place-items:center;font-size:18px}
+.newb b{font-size:16px}
+.newb div>span:last-child{font-size:14px;color:var(--soft)}
+.pl-art{width:100%;max-width:280px;border-radius:14px;overflow:hidden;margin-bottom:4px}
+.pl-art svg{display:block;width:100%;height:auto}
+.pl-art.mir svg{transform:scaleX(-1)}
+.pl-main.t-yoga .pl-type{font-size:34px}
+.pl-main.t-yoga .pl-time{font-size:64px;margin-top:0}
+.pl-pocket{margin:10px 12px 0;min-height:60px;border:0;border-radius:16px;background:var(--sand);font-weight:800;font-size:17px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.pl-pocket span{font-weight:400;font-size:13px;color:var(--soft)}
+.pocket{position:fixed;inset:0;z-index:40;background:#000;color:#6F7A76;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pk-type{font-family:var(--disp);font-weight:800;font-size:44px;text-transform:uppercase}
+.pk-time{font-family:var(--disp);font-weight:800;font-size:88px;line-height:1;font-variant-numeric:tabular-nums;color:#8C9793}
+.pk-next{font-size:16px;margin-bottom:40px}
+.pk-hold{position:relative;width:120px;height:120px;border:0;border-radius:50%;background:#111;color:#8C9793;font-weight:700;font-size:16px;display:grid;place-items:center;touch-action:none}
+.pk-hold svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.pk-hold circle{fill:none;stroke-width:6}
+.pk-hold .bg{stroke:#2A2F2D}
+.pk-hold .fg{stroke:#8FB9A6;stroke-dasharray:276.5;stroke-dashoffset:276.5;stroke-linecap:round}
+.pk-hint{font-size:14px}
+.intro{position:fixed;inset:0;z-index:50;background:rgba(28,38,35,.55);display:flex;align-items:flex-end;justify-content:center}
+.intro-in{background:var(--bg);width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:24px 20px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;max-height:92vh;overflow:auto}
+.intro h2{font-size:32px}
+.intro ol{margin:0;padding-left:24px;display:flex;flex-direction:column;gap:10px;font-size:17px}
+.intro li::marker{color:var(--coral);font-weight:800}
+.intro .sec2{min-height:52px;border:2px solid var(--green);border-radius:14px;background:transparent;color:var(--green);font-weight:800}
 </style>
 </head>
 <body>
@@ -161,6 +201,11 @@ body.pl-open{overflow:hidden}
   <li>Für die langen Läufe ab Sommer: Trinkflasche oder Laufgurt.</li>
   <li>Eine Lauf-Uhr oder Lauf-App misst die km. Diese App sagt dir Laufen und Gehen an.</li>
  </ul></div>
+ <div class="tip"><h2>Handy in der Tasche</h2><ul>
+  <li>Tippe beim Lauf auf <b>«Taschen-Modus»</b>: Der Bildschirm wird schwarz und reagiert nicht auf Berührungen. Zum Entsperren den Knopf 2 Sekunden halten.</li>
+  <li>Das Handy <b>nicht mit der Seitentaste sperren</b>: Gesperrt kann das iPhone Timer und Ansage anhalten.</li>
+  <li>Am besten die App auf dem Home-Bildschirm installieren, dann bleibt der Bildschirm sicher an.</li>
+ </ul></div>
  <div class="tip"><h2>Am Renntag</h2><ul>
   <li>Nichts Neues: Schuhe, Kleider und Frühstück so wie bei den langen Läufen.</li>
   <li>Frühstück etwa 3 Stunden vor dem Start.</li>
@@ -176,9 +221,21 @@ body.pl-open{overflow:hidden}
  </div>
 </section>
 </main>
+<div class="intro" id="intro" role="dialog" aria-modal="true" aria-labelledby="introH" hidden><div class="intro-in">
+ <span class="eyebrow">Willkommen</span><h2 id="introH">Hallo Mia!</h2>
+ <ol>
+  <li><b>Jede Woche 3 Läufe</b>, wann es dir passt. «Heute» zeigt immer den nächsten.</li>
+  <li><b>«Lauf starten»</b> sagt dir an, wann du läufst und wann du gehst. Mit dem <b>Taschen-Modus</b> kann das Handy in die Tasche.</li>
+  <li><b>Langsam ist richtig:</b> so, dass du noch reden kannst.</li>
+  <li>Nach dem Lauf: <b>Dehnen</b> mit Bildern und Ansage. Für dranbleiben gibt es <b>Abzeichen</b>.</li>
+ </ol>
+ <button class="sec2" data-voicetest>Sprachansage testen</button>
+ <button class="go" data-intro-ok>Los geht’s</button>
+</div></div>
 <div class="player" id="player" role="dialog" aria-modal="true" aria-label="Geführtes Training" hidden></div>
 <span class="sr" id="live" aria-live="polite"></span>
 <script src="./plan.js"></script>
+<script src="./yoga-art.js"></script>
 <script src="./app.js"></script>
 <script>
 if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
