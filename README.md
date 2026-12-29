@@ -1,6 +1,11 @@
 # Gym-Plan Kickboxen – Web-App für GitHub Pages
 
-Muskelaufbau neben dem Kickboxen: 2 Ganzkörper-Einheiten, Satz-Tracking, Pausen- und Finisher-Timer, Verlauf und Fortschrittskurve. Läuft offline und lässt sich auf dem iPhone wie eine App installieren.
+Muskelaufbau neben dem Kickboxen, mit Jahresplan zum Halbmarathon Lausanne 2027. Läuft offline und lässt sich auf dem iPhone wie eine App installieren.
+
+- **Heute:** Die App zeigt beim Öffnen, was heute dran ist, mit einem grossen Start-Knopf.
+- **Fokus-Modus fürs Gym:** eine Übung pro Bildschirm, Gewicht und Wiederholungen vom letzten Mal vorausgefüllt (mit + / −), ein Knopf «Satz geschafft», die Pause startet von selbst und piepst am Ende. «Gerät besetzt?» bietet «Später machen» oder die Alternative an. Das Handy kann dabei auf der Bank liegen, der Bildschirm bleibt an.
+- **Jahr:** Phasen und Läufe pro Monat bis zum Halbmarathon.
+- **Verlauf:** Trainings, Kickbox-Log, Fortschrittskurve, Einstellungen und Datensicherung.
 
 ## Online stellen (ca. 10 Minuten)
 
@@ -25,7 +30,7 @@ Muskelaufbau neben dem Kickboxen: 2 Ganzkörper-Einheiten, Satz-Tracking, Pausen
 - **Speicherung:** Deine Trainings bleiben nur auf diesem Gerät (im Browser-Speicher der App). Kein Konto, kein Server, kein Abgleich zwischen Geräten.
 - **Sichern:** Im Tab «Verlauf» → «Verlauf kopieren» ab und zu als Sicherung ablegen. Wer die App löscht oder die Website-Daten in Safari löscht, verliert die Einträge.
 - **Öffentlich:** Das Repository und die Seite sind öffentlich, aber sie enthalten nur den Plan, keine persönlichen Daten.
-- **Updates:** Geänderte Dateien einfach erneut hochladen. Die App lädt die neue Version im Hintergrund und zeigt sie beim nächsten Start. Bei grösseren Änderungen in `sw.js` die Zeile `const CACHE = 'gymplan-v1';` hochzählen (`v2`, `v3` …).
+- **Updates:** Geänderte Dateien einfach erneut hochladen. Die App lädt die neue Version im Hintergrund und zeigt sie beim nächsten Start. Bei grösseren Änderungen in `sw.js` die Zeile `const CACHE = 'gymplan-v2';` hochzählen (`v3`, `v4` …). Wenn die neue Version nicht erscheint: App einmal ganz schliessen und neu öffnen.
 - **Ton:** Auf dem iPhone ertönt der Timer nur, wenn der Stumm-Schalter aus ist.
 - **Hinweis:** Der Plan ersetzt keine Beratung durch Trainer oder Arzt. Training auf eigenes Risiko.
 
@@ -34,8 +39,8 @@ Muskelaufbau neben dem Kickboxen: 2 Ganzkörper-Einheiten, Satz-Tracking, Pausen
 | Datei | Inhalt |
 |---|---|
 | `index.html` | Seite und Gestaltung |
-| `app.js` | Logik: Sätze, Timer, Verlauf, Tipps |
-| `art.js` | Grafiken und Übungstexte |
+| `app.js` | Logik: Heute, Fokus-Modus, Sätze, Timer, Verlauf, Tipps |
+| `art.js` | Grafiken, Übungstexte und Jahresplan |
 | `sw.js` | Offline-Betrieb |
 | `manifest.webmanifest`, `icons/` | App-Name und Icons für den Home-Bildschirm |
 | `anton.woff2`, `anton-OFL.txt` | Schrift Anton und ihre Lizenz (SIL Open Font License) |

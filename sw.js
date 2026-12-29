@@ -1,6 +1,6 @@
 // Offline support: keeps the app's own files on the phone. Pages and files are served from the
 // cache at once and refreshed in the background, so a new upload arrives on the next start.
-const CACHE = 'gymplan-v1';
+const CACHE = 'gymplan-v2';
 const FILES = ['./', './index.html', './app.js', './art.js', './anton.woff2', './manifest.webmanifest',
   './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png'];
 

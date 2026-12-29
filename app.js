@@ -7,7 +7,11 @@ const PLAN = window.PLAN || { a: [], b: [] };
 const ART = window.ART || {};
 const KEY = 'gymplan-kb-v2';
 const SCHEMA = 4;
-const VIEWS = ['uebersicht', 'a', 'b', 'verlauf'];
+const VIEWS = ['heute', 'uebersicht', 'jahr', 'verlauf', 'a', 'b'];
+const TABV = ['heute', 'uebersicht', 'jahr', 'verlauf']; // views with a tab; the exercise lists open from «Heute»
+const YEAR = window.YEAR || { race: {}, phases: [], months: [], rules: [] };
+// Leg exercises: in the half-marathon block one set fewer and the weight held, since running and kickboxing load the legs.
+const LEGS = ['squat', 'rdl', 'bss', 'hipthrust'];
 const INFO = {
   a: ['Ganzkörper A', 'Beine, Brust, Rücken'],
   b: ['Ganzkörper B', 'Beine, Rücken, Schultern, Arme']
@@ -51,10 +55,12 @@ const ALT = {
 for (const [k, r] of Object.entries(RETIRED)) ALT[k] = ALT[k] || r[2];
 // Week plan: Monday first. Kinds and their labels.
 const KINDS = {
-  kb: ['Kickboxen', 'Technik / Pads'], spar: ['Kickboxen', 'Sparring hart'], opt: ['Kickboxen', 'optional'],
-  a: ['Gym A', 'Beine, Brust, Rücken'], b: ['Gym B', 'Rücken, Schultern, Arme'], rest: ['Erholung', 'Pause / Mobility']
+  kb: ['Kickboxen', 'Technik / Pads'], spar: ['Kickboxen', 'Sparring'], opt: ['Kickboxen', 'optional'],
+  a: ['Gym A', 'Beine, Brust, Rücken'], b: ['Gym B', 'Rücken, Schultern, Arme'], run: ['Laufen', 'locker'], long: ['Laufen', 'langer Lauf'], rest: ['Erholung', 'Pause / Mobility']
 };
-const DEFAULT_WEEK = ['kb', 'a', 'spar', 'rest', 'b', 'opt', 'rest'];
+const DEFAULT_WEEK = ['spar', 'a', 'kb', 'run', 'b', 'opt', 'long'];
+// Standard weeks of earlier versions: a stored copy of one of them is replaced by the current standard.
+const OLD_WEEKS = [['kb', 'a', 'spar', 'run', 'b', 'opt', 'long'], ['kb', 'a', 'spar', 'rest', 'b', 'opt', 'rest']].map(w => w.join());
 const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const KICK = { technik: 'Technik / Pads', leicht: 'Sparring leicht', hart: 'Sparring hart' };
 const FEEL = ['', 'Platt', 'Müde', 'Okay', 'Gut', 'Stark'];
@@ -84,7 +90,11 @@ const numKg = v => { const n = parseFloat(String(v).replace(',', '.')); return i
 const numReps = v => { const n = parseInt(String(v), 10); return isFinite(n) && n >= 0 && n < 1000 ? n : null; };
 const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
 const num = v => typeof v === 'number' && isFinite(v) ? v : 0;
-const showN = (s, week) => week === 7 ? Math.ceil(nSets(s) / 2) : nSets(s); // deload: half the sets
+// The year plan's phase on a date ('' before the first and after the last phase).
+const phaseAt = d => (YEAR.phases.find(p => d >= p.from && d <= p.to) || {}).id || '';
+const legPhase = ph => ph === 'hm' || ph === 'taper';
+// Sets shown: half in a deload week; one fewer for leg exercises in the half-marathon block.
+const showN = (s, week, id, ph) => week === 7 ? Math.ceil(nSets(s) / 2) : (id && LEGS.includes(id) && legPhase(ph) ? Math.max(nSets(s) - 1, 1) : nSets(s));
 
 // Bring any stored or synced workout into the current shape (v4); null for anything unusable.
 // v1 keyed sets by position in the plan; v1 and v2 had no per-set time; v3 had no reps, feel, note, alt.
@@ -142,7 +152,7 @@ function normKick(raw) {
 function normPrefs(raw) {
   const p = { week: DEFAULT_WEEK.slice(), sound: true, swaps: {}, updated: 0 };
   if (!raw || typeof raw !== 'object') return p;
-  if (Array.isArray(raw.week) && raw.week.length === 7 && raw.week.every(k => KINDS[k])) p.week = raw.week.slice();
+  if (Array.isArray(raw.week) && raw.week.length === 7 && raw.week.every(k => KINDS[k]) && !OLD_WEEKS.includes(raw.week.join())) p.week = raw.week.slice();
   if (typeof raw.sound === 'boolean') p.sound = raw.sound;
   if (raw.swaps && typeof raw.swaps === 'object') for (const id of Object.keys(NAMES)) if (raw.swaps[id] === true) p.swaps[id] = true;
   p.updated = num(raw.updated);
@@ -155,7 +165,7 @@ const setsFor = (w, id) => (w && w.sets && w.sets[id]) || [];
 const setCount = w => Object.values(w.sets || {}).reduce((a, arr) => a + arr.length, 0);
 
 // What to do next time, from the last training of this exercise.
-function advice(s, i, past, week) {
+function advice(s, i, past, week, ph) {
   const x = PLAN[s][i], rule = PROG[x.k] || { type: 'note', text: '' }, tg = target(x.sets);
   if (!past) return null;
   const n = nSets(x.sets), arr = setsFor(past, x.k).filter(y => y && y.done);
@@ -166,6 +176,7 @@ function advice(s, i, past, week) {
   const withText = t => t + (rule.text ? ' (' + rule.text + ').' : '.');
   if (week === 7) out.tip = 'Deload: gleiches Gewicht, halbe Sätze.';
   else if (week && week <= 2) out.tip = 'Einstieg: Gewicht halten, Technik sauber.';
+  else if (LEGS.includes(x.k) && legPhase(ph)) out.tip = 'Laufphase: Gewicht halten' + (kgs.length ? ' (' + fmtKg(Math.max(...kgs)) + ' kg)' : '') + ', 1 Satz weniger.';
   else if (!all) out.tip = (kgs.length ? 'Gleiches Gewicht, ' : '') + 'Ziel: alle ' + n + ' Sätze.';
   else if (rule.type === 'dbl') {
     const top = tg.max;
@@ -189,6 +200,7 @@ function advice(s, i, past, week) {
 function warning(s, date, week) {
   const kind = k => week[weekIdx(k)];
   if (kind(date) === 'spar') return 'Heute ist Sparring geplant. Gym mit mind. 6 h Abstand, Beine nur leicht.';
+  if (kind(shift(date, 1)) === 'long') return 'Morgen ist der lange Lauf: Beinübungen heute leichter, nicht bis ans Limit.';
   if (kind(shift(date, 1)) === 'spar') return 'Morgen ist hartes Sparring: Beinübungen heute nur mit halben Sätzen und weit weg vom Limit.';
   return '';
 }
@@ -222,11 +234,11 @@ function exportText(days, kicks) {
   return rows.join('\n');
 }
 
-window.GYM = { NAMES, RETIRED, normalize, merge, canon, nSets, target, secs, numKg, numReps, fmtKg, advice, warning, series, exportText, normPrefs, normKick, showN, PROG, ALT, SCHEMA, DEFAULT_WEEK };
+window.GYM = { NAMES, RETIRED, phaseAt, LEGS, normalize, merge, canon, nSets, target, secs, numKg, numReps, fmtKg, advice, warning, series, exportText, normPrefs, normKick, showN, PROG, ALT, SCHEMA, DEFAULT_WEEK };
 if (!document.getElementById('v-a')) return; // loaded by a test, not the page
 
 // ---------- state ----------
-let state = { view: 'uebersicht', days: {}, kicks: {}, cycle: null, cycleUpdated: 0, prefs: normPrefs(null) };
+let state = { view: 'heute', days: {}, kicks: {}, cycle: null, cycleUpdated: 0, prefs: normPrefs(null) };
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || 'null');
   if (s && typeof s === 'object') {
@@ -246,7 +258,7 @@ const peek = s => state.days[wKey(s)] || blank(s); // reads without creating an 
 function workout(s) { const k = wKey(s); return state.days[k] || (state.days[k] = blank(s)); }
 // The sets shown today; stored sets beyond that (e.g. in a deload week) are kept, not cut.
 function setsOf(w, i) {
-  const x = PLAN[w.session][i], c = cycleWeek(), n = Math.max(showN(x.sets, c && c.week), 1);
+  const x = PLAN[w.session][i], c = cycleWeek(), n = Math.max(showN(x.sets, c && c.week, x.k, phaseAt(w.date)), 1);
   const arr = w.sets[x.k] || (w.sets[x.k] = []);
   while (arr.length < n) arr.push({ kg: null, reps: null, done: false, t: 0 });
   return arr.slice(0, n);
@@ -420,9 +432,59 @@ function renderWeek() {
 }
 function setPrefs(fn) { fn(state.prefs); state.prefs.updated = Date.now(); queue('p'); }
 
+// ---------- today: what is on, with one big button ----------
+const SHORT = { kb: 'Kick', spar: 'Sparring', opt: 'Kick?', a: 'Gym A', b: 'Gym B', run: 'Lauf', long: 'Lang', rest: 'Pause' };
+const KICKBTN = '<div class="kickrow">' + Object.entries(KICK).map(([k, l]) => '<button class="kb" data-kick="' + k + '" aria-pressed="false">' + esc(l) + '</button>').join('') + '</div>';
+function counts(s) {
+  const w = peek(s); let tot = 0, done = 0;
+  PLAN[s].forEach((x, i) => { const a = setsOf(w, i); tot += a.length; done += a.filter(y => y.done).length; });
+  return [done, tot];
+}
+// The session that is due: the one trained longer ago.
+function dueSession() {
+  const last = s => (pastAll().find(w => w.session === s) || {}).date || '';
+  return last('a') <= last('b') ? 'a' : 'b';
+}
+function nextGym() {
+  for (let n = 1; n <= 7; n++) { const d = shift(today(), n), k = state.prefs.week[weekIdx(d)]; if (k === 'a' || k === 'b') return [d, k]; }
+  return null;
+}
+function renderToday() {
+  const el = document.getElementById('v-heute');
+  if (!el) return;
+  const d = today(), k = state.prefs.week[weekIdx(d)], gym = k === 'a' || k === 'b', c = cycleWeek();
+  const when = '<span class="when">Heute · ' + esc(fmtD(d)) + '</span>';
+  let h;
+  if (gym) {
+    const [done, tot] = counts(k), warn = warning(k, d, state.prefs.week), other = k === 'a' ? 'b' : 'a';
+    h = '<div class="hero">' + when + '<h2>' + esc(INFO[k][0]) + '</h2><p>' + esc(INFO[k][1]) + ' · 7 Übungen · ca. 60 min</p>' +
+      (done ? '<div class="prog"><div class="bar"><div style="width:' + (done / tot * 100).toFixed(1) + '%"></div></div><span>' + done + ' / ' + tot + '</span></div>' : '') +
+      (c && c.week === 7 ? '<p class="warn">Deload-Woche: halbe Sätze, gleiches Gewicht.</p>' : '') +
+      (warn ? '<p class="warn">' + esc(warn) + '</p>' : '') +
+      '<button class="go" data-focus="' + k + '">' + (done >= tot ? 'Geschafft · ansehen' : done ? 'Weitermachen' : 'Los geht’s') + '</button>' +
+      '<div class="links"><button class="lnk" data-view="' + k + '">Übungen als Liste</button><button class="lnk" data-focus="' + other + '">Lieber ' + esc(INFO[other][0]) + '</button></div></div>';
+  } else {
+    const m = YEAR.months.find(x => x.m === d.slice(0, 7)), first = YEAR.phases[0];
+    const type = k === 'run' || k === 'long' ? 'run' : k === 'rest' ? 'rest' : 'kick';
+    let extra = '';
+    if (type === 'kick') extra = '<div class="lab2">Nach dem Training antippen:</div>' + KICKBTN + (k === 'spar' ? '<p class="note">Heute kein schweres Beintraining.</p>' : '');
+    if (type === 'run') extra = '<p class="runtxt">' + esc(m ? (k === 'run' ? m.thu : m.sun) : first && d < first.from ? 'Der Laufplan startet am ' + fmtD(first.from) + '. Bis dahin 20 min locker oder frei.' : 'Locker laufen, so wie es sich gut anfühlt.') + '</p>';
+    if (type === 'rest') extra = '<p class="note">Erholung gehört zum Training. Ein Spaziergang oder Dehnen reicht.</p>';
+    const due = dueSession();
+    h = '<div class="hero ' + type + '">' + when + '<h2>' + esc(KINDS[k][0]) + '</h2><p>' + esc(KINDS[k][1]) + '</p>' + extra + '</div>' +
+      '<div class="also"><span>Doch ins Gym?</span>' + ['a', 'b'].map(s => '<button class="' + (s === due ? 'sug' : '') + '" data-focus="' + s + '">' + esc(INFO[s][0]) + (s === due ? ' · dran' : '') + '</button>').join('') + '</div>';
+  }
+  const ng = nextGym();
+  el.innerHTML = h +
+    (ng && !gym ? '<p class="nextg">Nächstes Gym: <b>' + esc(fmtD(ng[0]) + ' · ' + INFO[ng[1]][0]) + '</b></p>' : '') +
+    '<div class="sec"><div class="lab">Deine Woche</div><div class="wk">' + state.prefs.week.map((x, i) =>
+      '<div class="' + (x === 'a' || x === 'b' ? 'gym' : '') + (i === weekIdx(d) ? ' now' : '') + '"><span>' + DAYS[i] + '</span><b>' + esc(SHORT[x]) + '</b></div>').join('') + '</div></div>';
+  renderKickToday();
+}
+
 // ---------- session view ----------
 function lastBlock(s, i) {
-  const c = cycleWeek(), a = advice(s, i, lastWith(PLAN[s][i].k), c && c.week);
+  const c = cycleWeek(), a = advice(s, i, lastWith(PLAN[s][i].k), c && c.week, phaseAt(today()));
   if (!a) return '';
   return '<div class="last">Letztes Mal (' + esc(fmtD(a.date)) + (a.alt ? ', Alternative' : '') + '): ' + a.done + '/' + a.n + ' Sätze' +
     (a.kgs.length ? ' · ' + esc(a.kgs.map(fmtKg).join(' / ')) + ' kg' : '') +
@@ -439,10 +501,12 @@ function renderSession(s) {
   const el = document.getElementById('v-' + s);
   if (isEditing(el)) return; // never rebuild a field that is being edited
   const w = peek(s), c = cycleWeek(), warn = warning(s, today(), state.prefs.week);
-  el.innerHTML = '<div class="head"><h2>' + esc(INFO[s][0]) + '</h2><p>' + esc(INFO[s][1]) + ' · ' + esc(fmtD(today())) + ' · ca. 60 min</p>' +
+  el.innerHTML = '<button class="back" data-view="heute">← Heute</button><button class="go" data-focus="' + s + '">Fokus-Modus starten</button>' +
+    '<div class="head"><h2>' + esc(INFO[s][0]) + '</h2><p>' + esc(INFO[s][1]) + ' · ' + esc(fmtD(today())) + ' · ca. 60 min</p>' +
     '<div class="prog"><div class="bar"><div id="bar-' + s + '"></div></div><span id="cnt-' + s + '"></span></div>' +
     (c && c.week === 7 ? '<p class="warn">Deload-Woche: Es sind nur halb so viele Sätze vorgesehen, mit dem gleichen Gewicht.</p>' : '') +
     (warn ? '<p class="warn">' + esc(warn) + '</p>' : '') +
+    (legPhase(phaseAt(today())) ? '<p class="warn">Halbmarathon-Phase: Beinübungen mit 1 Satz weniger und gleichem Gewicht.</p>' : '') +
     '<button class="glb" data-gl>Begriffe &amp; Abkürzungen</button></div>' +
     PLAN[s].map((x, i) => {
       const arr = setsOf(w, i), tg = target(x.sets), alt = !!w.alt[x.k];
@@ -463,7 +527,7 @@ function renderSession(s) {
         '<span class="unit">Pro Satz: oben kg (leer bei Körpergewicht), unten ' + (tg.unit === 's' ? 'Sekunden' : 'Wiederholungen') + '</span></div></article>';
     }).join('') +
     '<div class="sec feel"><div class="lab">Wie war das Training?</div><div class="feelrow" role="group" aria-label="Gefühl">' +
-    [1, 2, 3, 4, 5].map(f => '<button class="fb" data-feel="' + s + '" data-f="' + f + '" aria-pressed="' + (w.feel === f) + '"><b>' + f + '</b>' + FEEL[f] + '</button>').join('') + '</div>' +
+    [1, 2, 3, 4, 5].map(f => '<button class="fb" data-feel="' + s + '" data-fv="' + f + '" aria-pressed="' + (w.feel === f) + '"><b>' + f + '</b>' + FEEL[f] + '</button>').join('') + '</div>' +
     '<label class="nl" for="note-' + s + '">Notiz (z. B. «nach Sparring müde», «Schulter zwickt»)</label><textarea id="note-' + s + '" class="notes" data-note="' + s + '" maxlength="500" rows="3">' + esc(w.note || '') + '</textarea>' +
     (s === 'b' ? '<button class="btn2" data-fin>Runden-Finisher starten: 6 × 30 s / 30 s</button>' : '') + '</div>' +
     '<button class="reset" data-reset="' + s + '">Heutige Einheit zurücksetzen</button>' +
@@ -555,28 +619,52 @@ function drawChart() {
     ' · bester Wert pro Training' + (data.some(p => p.alt) ? ' · hohle Punkte = Alternative' : '');
 }
 
-function renderAll() { const cs = document.getElementById('chartEx'); if (cs && !cs.contains(document.activeElement)) { const v = cs.value; cs.innerHTML = ''; fillChartSelect(); if (v && [...cs.options].some(o => o.value === v)) cs.value = v; } renderWeek(); renderSession('a'); renderSession('b'); renderHistory(); renderCycle(); renderKickToday(); }
+// ---------- year plan ----------
+function renderYear() {
+  const el = document.getElementById('v-jahr');
+  if (!el || !YEAR.race.date) return;
+  const d = today(), left = daysBetween(d, YEAR.race.date), ph = phaseAt(d);
+  const cur = YEAR.phases.find(p => p.id === ph), first = YEAR.phases[0];
+  const month = YEAR.months.find(m => m.m === d.slice(0, 7)) || (d < YEAR.months[0].m ? YEAR.months[0] : null);
+  const total = daysBetween(first.from, YEAR.race.date) || 1;
+  const bar = YEAR.phases.map(p => {
+    const w = (daysBetween(p.from, p.to) + 1) / (total + 1) * 100;
+    return '<div class="ph' + (p.id === ph ? ' on' : '') + '" style="width:' + w.toFixed(2) + '%"><span>' + esc(p.name) + '</span></div>';
+  }).join('');
+  const pos = Math.min(Math.max(daysBetween(first.from, d) / total * 100, 0), 100);
+  el.innerHTML = '<div class="head"><h2>Halbmarathon</h2><p>' + esc(YEAR.race.name + ' · So 24.10.2027 · ' + YEAR.race.goal) + '</p></div>' +
+    '<div class="sec yr"><div class="cd"><b>' + (left > 0 ? left : 0) + '</b><span>' + (left > 0 ? 'Tage bis zum Lauf' : left === 0 ? 'Heute ist Renntag!' : 'Geschafft') + '</span></div>' +
+    '<div class="tl" aria-hidden="true">' + bar + (d >= first.from && left >= 0 ? '<i style="left:' + pos.toFixed(1) + '%"></i>' : '') + '</div>' +
+    '<p class="note">' + (cur ? 'Jetzt: <b>' + esc(cur.name) + '</b> bis ' + esc(fmtD(cur.to)) : d < first.from ? 'Start der Grundlage am ' + esc(fmtD(first.from)) : 'Nach dem Lauf: 2 Wochen locker, dann wieder voll ins Gym.') + '</p></div>' +
+    (month ? '<div class="sec"><div class="lab">Laufen im ' + esc(month.label) + '</div><div class="runs"><div><span>Donnerstag</span><b>' + esc(month.thu) + '</b></div><div><span>Sonntag</span><b>' + esc(month.sun) + '</b></div></div>' +
+      '<p class="note">Jede 4. Woche etwa ein Drittel kürzer. Locker heisst: Du kannst noch ganze Sätze reden.</p></div>' : '') +
+    (cur ? '<div class="sec"><div class="lab">Diese Phase</div><ul class="list"><li><b>Laufen:</b> ' + esc(cur.run) + '</li><li><b>Gym:</b> ' + esc(cur.gym) + '</li><li><b>Kickboxen:</b> ' + esc(cur.kick) + '</li></ul></div>' : '') +
+    '<div class="sec"><div class="lab">Alle Phasen</div>' + YEAR.phases.map(p => '<details class="pd"' + (p.id === ph ? ' open' : '') + '><summary><b>' + esc(p.name) + '</b><span>' + esc(fmtShort(p.from) + ' – ' + fmtShort(p.to)) + '</span></summary><ul class="list"><li><b>Laufen:</b> ' + esc(p.run) + '</li><li><b>Gym:</b> ' + esc(p.gym) + '</li><li><b>Kickboxen:</b> ' + esc(p.kick) + '</li></ul></details>').join('') + '</div>' +
+    '<div class="sec"><div class="lab">Lauf-Plan pro Monat</div><div class="mt">' + YEAR.months.map(m => '<div class="mr' + (month && m.m === month.m ? ' on' : '') + '"><b>' + esc(m.label) + '</b><span><i>Do</i> ' + esc(m.thu) + '</span><span><i>So</i> ' + esc(m.sun) + '</span></div>').join('') + '</div></div>' +
+    '<div class="sec"><div class="lab">Regeln fürs Laufen</div><ul class="list">' + YEAR.rules.map(r => '<li>' + esc(r) + '</li>').join('') + '</ul>' +
+    '<p class="note">Läufe zeichnest du am besten mit einer Lauf-App oder Uhr auf. Hier im Plan steht, was dran ist.</p></div>';
+}
+
+function renderAll() { const cs = document.getElementById('chartEx'); if (cs && !cs.contains(document.activeElement)) { const v = cs.value; cs.innerHTML = ''; fillChartSelect(); if (v && [...cs.options].some(o => o.value === v)) cs.value = v; } renderWeek(); renderSession('a'); renderSession('b'); renderHistory(); renderCycle(); renderKickToday(); renderYear(); renderToday(); }
 
 // ---------- tabs ----------
-const TABS = VIEWS.map(v => document.getElementById('t-' + v));
+const TABS = TABV.map(v => document.getElementById('t-' + v));
 function show(v, focus) {
-  if (!VIEWS.includes(v)) v = 'uebersicht';
+  if (!VIEWS.includes(v)) v = 'heute';
   state.view = v; saveLocal();
-  VIEWS.forEach((id, n) => {
-    document.getElementById('v-' + id).hidden = id !== v;
-    TABS[n].setAttribute('aria-selected', id === v);
-    TABS[n].tabIndex = id === v ? 0 : -1;
-  });
-  if (focus) TABS[VIEWS.indexOf(v)].focus();
+  const tv = TABV.includes(v) ? v : 'heute';
+  VIEWS.forEach(id => { document.getElementById('v-' + id).hidden = id !== v; });
+  TABV.forEach((id, n) => { TABS[n].setAttribute('aria-selected', id === tv); TABS[n].tabIndex = id === tv ? 0 : -1; });
+  if (focus) TABS[TABV.indexOf(tv)].focus();
   if (v === 'verlauf') { renderHistory(); }
   if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v);
 }
 document.querySelector('[role=tablist]').addEventListener('keydown', e => {
-  const n = VIEWS.indexOf(state.view);
-  const to = { ArrowRight: n + 1, ArrowLeft: n - 1, Home: 0, End: VIEWS.length - 1 }[e.key];
+  const n = Math.max(TABV.indexOf(state.view), 0);
+  const to = { ArrowRight: n + 1, ArrowLeft: n - 1, Home: 0, End: TABV.length - 1 }[e.key];
   if (to === undefined) return;
   e.preventDefault();
-  show(VIEWS[(to + VIEWS.length) % VIEWS.length], true);
+  show(TABV[(to + TABV.length) % TABV.length], true);
 });
 
 // ---------- sound ----------
@@ -646,6 +734,238 @@ document.getElementById('tplus').onclick = () => {
 };
 document.getElementById('tstop').onclick = () => { clearInterval(tick); tick = null; T.hidden = true; T.classList.remove('work'); say('Timer gestoppt.'); };
 
+
+// ---------- focus mode: one exercise per screen, made for the gym floor ----------
+// The phone can lie on the bench: values are filled in from last time, a set is one big button,
+// the pause starts by itself and ends with a beep, then the next set is on screen.
+const FX = document.getElementById('focus');
+const BG = [...document.querySelectorAll('body > header, body > nav, body > main, #timer')]; // inert while the focus mode is open
+const CIRC = 2 * Math.PI * 100;
+const WARM = ['3 min Seilspringen oder Rudergerät', '10 Hüftkreise pro Seite', 'World’s Greatest Stretch, 5 pro Seite', '15 Band Pull-Aparts', '2 leichte Sätze der ersten Übung'];
+let F = null, fTick = null, wakeLock = null;
+const kgStep = id => (PROG[id] && PROG[id].step) || 2.5;
+const exDone = (s, i) => setsOf(peek(s), i).every(y => y.done);
+
+// What to lift in a set: today's earlier set, else last time (with the progression step when due).
+function suggest(s, i, j) {
+  const x = PLAN[s][i], id = x.k, arr = setsOf(peek(s), i), tg = target(x.sets), st = arr[j];
+  const def = tg.min != null ? tg.min : 10;
+  if (st && (st.kg != null || st.reps != null)) return { kg: st.kg, reps: st.reps != null ? st.reps : def };
+  for (let k = j - 1; k >= 0; k--) if (arr[k].done) return { kg: arr[k].kg, reps: arr[k].reps != null ? arr[k].reps : def };
+  const past = lastWith(id), c = cycleWeek(), a = advice(s, i, past, c && c.week, phaseAt(today()));
+  const pa = past ? setsFor(past, id).filter(y => y && y.done) : [], p = pa[j] || pa[pa.length - 1];
+  let kg = p ? p.kg : null, reps = p && p.reps != null ? p.reps : def;
+  const m = a && a.tip && a.tip.match(/heute ([\d,]+) kg/i);
+  if (m) { kg = numKg(m[1]); reps = def; }
+  return { kg, reps };
+}
+function nextPos() {
+  const s = F.s;
+  let p = F.order.findIndex((i, q) => q > F.pos && !exDone(s, i));
+  if (p < 0) p = F.order.findIndex(i => !exDone(s, i));
+  return p < 0 ? F.order.length : p;
+}
+function curIdx() {
+  if (F.pos < F.order.length && !exDone(F.s, F.order[F.pos])) return F.order[F.pos];
+  F.pos = nextPos();
+  return F.pos < F.order.length ? F.order[F.pos] : null;
+}
+function valsFor(i) {
+  const arr = setsOf(peek(F.s), i), j = arr.findIndex(y => !y.done), key = i + '-' + j;
+  if (F.vk !== key) { F.vk = key; F.vals = suggest(F.s, i, j); }
+  return { arr, j, v: F.vals };
+}
+const load = (v, x) => (v.kg != null ? fmtKg(v.kg) + ' kg × ' : '') + v.reps + (target(x.sets).unit === 's' ? ' s' : ' Wdh.');
+
+function openFocus(s) {
+  if (!FX || !PLAN[s]) return;
+  const order = PLAN[s].map((x, i) => i);
+  F = { s, order, pos: 0, rest: null, panel: '', warm: counts(s)[0] === 0, vk: '', vals: null, opener: document.activeElement };
+  F.pos = order.findIndex(i => !exDone(s, i)); if (F.pos < 0) F.pos = order.length;
+  if (tick) { clearInterval(tick); tick = null; T.hidden = true; }
+  FX.hidden = false; document.body.classList.add('fx-open'); BG.forEach(el => { el.inert = true; });
+  try { // keep the screen on, where the page may (not inside every frame)
+    const pol = document.permissionsPolicy || document.featurePolicy;
+    if (navigator.wakeLock && !(pol && pol.allowsFeature && !pol.allowsFeature('screen-wake-lock'))) navigator.wakeLock.request('screen').then(l => { wakeLock = l; }, () => {});
+  } catch (e) {}
+  renderFocus();
+}
+function closeFocus() {
+  if (!F) return;
+  const r = F.rest, op = F.opener;
+  clearInterval(fTick); fTick = null;
+  F = null; FX.hidden = true; FX.innerHTML = ''; document.body.classList.remove('fx-open'); BG.forEach(el => { el.inert = false; });
+  try { if (wakeLock) wakeLock.release(); } catch (e) {} wakeLock = null;
+  if (r && r.end > Date.now() + 1000) run([{ len: Math.ceil((r.end - Date.now()) / 1000), label: 'Pause · ' + r.name }]);
+  renderAll();
+  if (op && document.contains(op)) op.focus();
+}
+
+function renderFocus(keep) {
+  if (!F) return;
+  const s = F.s, w = peek(s);
+  const dots = F.order.map((i, p) => {
+    const a = setsOf(w, i), d = a.filter(y => y.done).length;
+    return '<button class="fx-dot' + (d === a.length ? ' ok' : d ? ' half' : '') + (p === F.pos && !F.rest && !F.warm ? ' on' : '') + '" data-f="jump" data-p="' + p + '" aria-label="' + esc(PLAN[s][i].name) + (d === a.length ? ', erledigt' : '') + '"></button>';
+  }).join('');
+  let body;
+  if (F.warm) body = warmScreen();
+  else if (F.rest) body = restScreen();
+  else { const i = curIdx(); body = i == null ? finishScreen() : setScreen(i); }
+  FX.innerHTML = '<div class="fx-in' + (F.rest ? ' resting' : '') + '"><div class="fx-top"><button class="fx-x" data-f="close" aria-label="Fokus-Modus schliessen">✕</button>' +
+    '<div class="fx-dots" role="group" aria-label="Übungen">' + dots + '</div><span class="fx-cnt">Gym ' + s.toUpperCase() + '</span></div>' + body + '</div>';
+  if (!keep) FX.scrollTop = 0; // a new screen starts at the top
+  const el = (keep && FX.querySelector(keep)) || FX.querySelector('[data-autofocus]');
+  if (el) el.focus({ preventScroll: true });
+  if (F.rest) drawRest();
+}
+function warmScreen() {
+  return '<div class="fx-main"><div class="fx-no">Zuerst</div><h2 id="fxName">Aufwärmen · 10 min</h2><ol class="fx-list">' +
+    WARM.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol><button class="fx-go" data-f="warmok" data-autofocus>Aufgewärmt · los</button>' +
+    '<button class="fx-link" data-f="warmok">Überspringen</button></div>';
+}
+function stepper(k, val, unit, label) {
+  return '<div class="fx-step"><button class="fx-pm" data-f="minus" data-k="' + k + '" aria-label="' + label + ' weniger">−</button>' +
+    '<button class="fx-val" data-f="edit" data-k="' + k + '" aria-label="' + esc(label + ': ' + val + ' ' + unit) + '. Antippen zum Eintippen"><b>' + esc(val) + '</b><span>' + esc(unit) + '</span></button>' +
+    '<button class="fx-pm" data-f="plus" data-k="' + k + '" aria-label="' + label + ' mehr">+</button></div>';
+}
+function setScreen(i) {
+  const s = F.s, x = PLAN[s][i], w = peek(s), tg = target(x.sets), alt = !!w.alt[x.k], { arr, j, v } = valsFor(i);
+  const c = cycleWeek(), a = advice(s, i, lastWith(x.k), c && c.week, phaseAt(today()));
+  const side = (x.sets.match(/pro (Seite|Bein)/) || [''])[0], left = F.order.filter(q => !exDone(s, q)).length;
+  return '<div class="fx-pic">' + (ART[x.k] || '') + '</div><div class="fx-main">' +
+    '<div class="fx-no">Übung ' + (F.pos + 1) + ' von ' + F.order.length + '</div>' +
+    '<h2 id="fxName">' + esc(alt ? ALT[x.k] : x.name) + '</h2>' + (alt ? '<p class="fx-altn">Alternative statt ' + esc(x.name) + '</p>' : '') +
+    '<div class="fx-set"><span>Satz ' + (j + 1) + ' von ' + arr.length + '</span><span class="fx-pips" aria-hidden="true">' + arr.map((y, k) => '<i class="' + (y.done ? 'ok' : k === j ? 'on' : '') + '"></i>').join('') + '</span></div>' +
+    stepper('kg', v.kg == null ? 'ohne' : fmtKg(v.kg), v.kg == null ? 'Gewicht' : 'kg', 'Gewicht') +
+    stepper('reps', String(v.reps), (tg.unit === 's' ? 'Sekunden' : 'Wdh.') + (side ? ' ' + side : '') + ' · Ziel ' + tg.text, tg.unit === 's' ? 'Sekunden' : 'Wiederholungen') +
+    '<button class="fx-go" data-f="done" data-autofocus>Satz geschafft</button>' +
+    (a && a.tip ? '<p class="fx-tip">' + esc(a.tip) + '</p>' : '') +
+    '<div class="fx-row"><button class="fx-sm" data-f="panel" data-v="how" aria-expanded="' + (F.panel === 'how') + '">So geht’s</button>' +
+    '<button class="fx-sm" data-f="panel" data-v="busy" aria-expanded="' + (F.panel === 'busy') + '">Gerät besetzt?</button></div>' +
+    (F.panel === 'how' ? '<div class="fx-panel"><ul>' + x.cues.map(cu => '<li>' + esc(cu) + '</li>').join('') + '</ul><p><b>Fürs Kickboxen:</b> ' + esc(x.why) + '</p><p class="fx-small">Pause nach jedem Satz: ' + esc(x.pause) + '</p></div>' : '') +
+    (F.panel === 'busy' ? '<div class="fx-panel">' + (left > 1 ? '<button class="fx-opt" data-f="later">Später machen<span>Erst die nächste Übung, diese kommt am Schluss.</span></button>' : '') +
+      '<button class="fx-opt" data-f="alt">' + (alt ? 'Zurück zur Hauptübung<span>' + esc(x.name) + '</span>' : 'Alternative machen<span>' + esc(ALT[x.k]) + '</span>') + '</button></div>' : '') +
+    '</div>';
+}
+function restScreen() {
+  const s = F.s, i = curIdx();
+  let next = '';
+  if (i != null) {
+    const x = PLAN[s][i], { arr, j, v } = valsFor(i), name = peek(s).alt[x.k] ? ALT[x.k] : x.name;
+    next = j === 0
+      ? '<div class="fx-next"><div class="fx-npic">' + (ART[x.k] || '') + '</div><div><span>Als Nächstes</span><b>' + esc(name) + '</b><em>' + esc(load(v, x)) + '</em></div></div>'
+      : '<div class="fx-next"><div><span>Als Nächstes</span><b>Satz ' + (j + 1) + ' von ' + arr.length + '</b><em>' + esc(load(v, x)) + '</em></div></div>';
+  }
+  return '<div class="fx-rest"><div class="fx-lab">Pause</div><div class="fx-ring"><svg viewBox="0 0 220 220" aria-hidden="true"><circle cx="110" cy="110" r="100" class="bg"/>' +
+    '<circle id="fxRing" cx="110" cy="110" r="100" class="fg" stroke-dasharray="' + CIRC.toFixed(1) + '"/></svg><b id="fxT">0:00</b></div>' + next +
+    '<div class="fx-row"><button class="fx-sm" data-f="more">+15 s</button><button class="fx-go2" data-f="skip" data-autofocus>Weiter</button></div>' +
+    '<button class="fx-link" data-f="undo">Letzten Satz rückgängig</button></div>';
+}
+function finishScreen() {
+  const s = F.s, w = peek(s), [done, tot] = counts(s);
+  return '<div class="fx-main fx-fin"><div class="fx-big">Geschafft!</div><p>' + done + ' von ' + tot + ' Sätzen · ' + esc(INFO[s][0]) + '</p>' +
+    '<div class="feel"><div class="lab">Wie war’s?</div><div class="feelrow" role="group" aria-label="Gefühl">' +
+    [1, 2, 3, 4, 5].map(f => '<button class="fb" data-feel="' + s + '" data-fv="' + f + '" aria-pressed="' + (w.feel === f) + '"><b>' + f + '</b>' + FEEL[f] + '</button>').join('') + '</div></div>' +
+    (s === 'b' ? '<button class="fx-sm" data-f="fin">Runden-Finisher starten (optional)</button>' : '') +
+    '<button class="fx-go" data-f="close" data-autofocus>Fertig</button></div>';
+}
+function drawRest() {
+  if (!F || !F.rest) { clearInterval(fTick); fTick = null; return; }
+  const left = Math.max(0, Math.ceil((F.rest.end - Date.now()) / 1000)), t = document.getElementById('fxT'), ring = document.getElementById('fxRing');
+  if (t) t.textContent = fmtT(left);
+  if (ring) ring.style.strokeDashoffset = (CIRC * (1 - left / F.rest.len)).toFixed(1);
+  if (left > 0) return;
+  clearInterval(fTick); fTick = null; F.rest = null;
+  beep(3, 880); say('Pause vorbei. Nächster Satz.');
+  renderFocus();
+  FX.classList.remove('fx-flash'); void FX.offsetWidth; FX.classList.add('fx-flash');
+}
+function doneSet() {
+  const s = F.s, i = curIdx();
+  if (i == null) return;
+  const w = workout(s), arr = setsOf(w, i), j = arr.findIndex(y => !y.done);
+  if (j < 0) return;
+  const x = PLAN[s][i], st = w.sets[x.k][j];
+  st.kg = F.vals.kg; st.reps = F.vals.reps; st.done = true; st.t = Date.now();
+  ensureCycle(); persist(wKey(s)); renderCycle();
+  F.panel = ''; F.undo = { i, j };
+  if (j + 1 >= arr.length) F.pos = nextPos();
+  if (F.pos >= F.order.length) { F.rest = null; beep(2, 1040); renderFocus(); return; }
+  const len = secs(x.pause);
+  F.rest = { end: Date.now() + len * 1000, len, name: x.name };
+  say('Satz gespeichert. Pause.');
+  renderFocus();
+  clearInterval(fTick); fTick = setInterval(drawRest, 250);
+}
+function undoSet() {
+  const u = F.undo; if (!u) return;
+  const w = workout(F.s), st = w.sets[PLAN[F.s][u.i].k][u.j];
+  st.done = false; st.t = Date.now();
+  persist(wKey(F.s));
+  clearInterval(fTick); fTick = null; F.rest = null; F.undo = null; F.vk = '';
+  F.pos = F.order.indexOf(u.i);
+  renderFocus();
+}
+function editValue(b) {
+  const k = b.dataset.k, inp = document.createElement('input');
+  inp.className = 'fx-edit'; inp.inputMode = k === 'kg' ? 'decimal' : 'numeric'; inp.autocomplete = 'off';
+  inp.value = F.vals[k] == null ? '' : (k === 'kg' ? fmtKg(F.vals[k]) : String(F.vals[k]));
+  inp.setAttribute('aria-label', k === 'kg' ? 'Gewicht in kg, leer für ohne Gewicht' : 'Wiederholungen');
+  let gone = false;
+  const done = save => {
+    if (gone) return; gone = true;
+    if (save && F) {
+      if (k === 'kg') F.vals.kg = inp.value.trim() === '' ? null : (numKg(inp.value) ?? F.vals.kg);
+      else { const n = numReps(inp.value); if (n != null) F.vals.reps = n; }
+    }
+    renderFocus('[data-f="edit"][data-k="' + k + '"]');
+  };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); done(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } });
+  inp.addEventListener('blur', () => done(true));
+  b.replaceWith(inp); inp.focus(); inp.select();
+}
+function focusAction(b) {
+  const a = b.dataset.f, k = b.dataset.k;
+  if (a === 'close') return closeFocus();
+  if (a === 'warmok') { F.warm = false; return renderFocus(); }
+  if (a === 'jump') { clearInterval(fTick); fTick = null; F.rest = null; F.warm = false; F.panel = ''; F.pos = +b.dataset.p; return renderFocus(); }
+  if (a === 'done') return doneSet();
+  if (a === 'skip') { clearInterval(fTick); fTick = null; F.rest = null; return renderFocus(); }
+  if (a === 'more') { if (F.rest) { F.rest.end += 15000; F.rest.len += 15; drawRest(); } return; }
+  if (a === 'undo') return undoSet();
+  if (a === 'edit') return editValue(b);
+  if (a === 'panel') { F.panel = F.panel === b.dataset.v ? '' : b.dataset.v; return renderFocus('[data-f="panel"][data-v="' + b.dataset.v + '"]'); }
+  if (a === 'fin') { closeFocus(); return startFinisher(); }
+  const i = curIdx();
+  if (i == null) return;
+  const x = PLAN[F.s][i];
+  if (a === 'plus' || a === 'minus') {
+    const d = a === 'plus' ? 1 : -1;
+    if (k === 'kg') { const st = kgStep(x.k), v = F.vals.kg; F.vals.kg = v == null ? (d > 0 ? st : null) : (v + d * st <= 0 ? null : Math.round((v + d * st) * 100) / 100); }
+    else F.vals.reps = Math.max(0, (F.vals.reps || 0) + d);
+    return renderFocus('[data-f="' + a + '"][data-k="' + k + '"]');
+  }
+  if (a === 'later') { F.order.push(F.order.splice(F.pos, 1)[0]); F.panel = ''; F.vk = ''; return renderFocus(); }
+  if (a === 'alt') {
+    const w = workout(F.s), on = !w.alt[x.k];
+    if (on) w.alt[x.k] = true; else delete w.alt[x.k];
+    w.altT = Date.now();
+    setPrefs(p => { if (on) p.swaps[x.k] = true; else delete p.swaps[x.k]; });
+    persist(wKey(F.s)); F.panel = ''; return renderFocus();
+  }
+}
+document.addEventListener('keydown', e => {
+  if (!F) return;
+  if (e.key === 'Escape' && !e.target.closest('input')) { e.preventDefault(); closeFocus(); return; }
+  if (e.key === 'Tab') { // keep the keyboard inside the focus mode
+    const f = [...FX.querySelectorAll('button,input')].filter(x => !x.disabled);
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  }
+});
+
 // ---------- copy history ----------
 async function copyHistory() {
   const text = exportText(state.days, state.kicks), msg = document.getElementById('copyMsg'), box = document.getElementById('copyBox');
@@ -662,6 +982,12 @@ async function copyHistory() {
 // ---------- events ----------
 document.addEventListener('click', e => {
   const t = e.target;
+  const fa = t.closest('[data-f]');
+  if (fa && F) { focusAction(fa); return; }
+  const fo = t.closest('[data-focus]');
+  if (fo) { openFocus(fo.dataset.focus); return; }
+  const vw = t.closest('[data-view]');
+  if (vw) { show(vw.dataset.view); scrollTo(0, 0); return; }
   if (t.closest('[data-gl]')) { show('uebersicht'); const g = document.getElementById('begriffe'), h = g.querySelector('h2'); g.scrollIntoView(); h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); return; }
   const tab = t.closest('[role=tab]');
   if (tab) { show(tab.dataset.v); scrollTo(0, 0); return; }
@@ -697,9 +1023,9 @@ document.addEventListener('click', e => {
   }
   const fb = t.closest('[data-feel]');
   if (fb) {
-    const s = fb.dataset.feel, w = workout(s), f = +fb.dataset.f;
+    const s = fb.dataset.feel, w = workout(s), f = +fb.dataset.fv;
     w.feel = w.feel === f ? null : f; w.feelT = Date.now();
-    document.querySelectorAll('[data-feel="' + s + '"]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.f === w.feel));
+    document.querySelectorAll('[data-feel="' + s + '"]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.fv === w.feel));
     persist(wKey(s)); return;
   }
   if (t.closest('[data-fin]')) { startFinisher(); return; }
@@ -771,7 +1097,7 @@ if (chartEl && window.ResizeObserver) { const ro = new ResizeObserver(() => draw
 
 fillChartSelect();
 renderAll();
-show(location.hash.slice(1) || state.view);
+show(location.hash.slice(1) || 'heute');
 addEventListener('hashchange', () => show(location.hash.slice(1)));
 connect();
 })();
