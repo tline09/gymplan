@@ -1,0 +1,298 @@
+// Mias Weg nach Lausanne: app logic. Data stays on this device (localStorage).
+(() => {
+const P = window.PLAN || { weeks: [], phases: {}, race: {} };
+const KEY = 'mia-v1';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const dstr = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const parseD = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const today = () => dstr(new Date());
+const shift = (s, n) => { const d = parseD(s); d.setDate(d.getDate() + n); return dstr(d); };
+const between = (a, b) => Math.round((parseD(b) - parseD(a)) / 86400000);
+const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const fmtD = s => { const d = parseD(s); return WD[d.getDay()] + ' ' + d.getDate() + '.' + (d.getMonth() + 1) + '.'; };
+const fmtS = s => { const d = parseD(s); return d.getDate() + '.' + (d.getMonth() + 1) + '.'; };
+const fmtT = s => Math.floor(s / 60) + ':' + pad(Math.floor(s % 60));
+const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
+const KIND = { e: 'Locker', q: 'Zügig', l: 'Langer Lauf', race: 'Renntag' };
+const SEG = { walk: 'Gehen', run: 'Laufen', fast: 'Zügig', yoga: 'Dehnen' };
+const ALLRUNS = {};
+P.weeks.forEach(w => w.runs.forEach(r => { ALLRUNS[r.id] = r; }));
+
+// Stretching and yoga after the run: about 8 minutes.
+const YOGA = [
+  ['yoga', 30, 'Wade links', 'Hände an die Wand, linkes Bein gestreckt nach hinten, Ferse in den Boden.'],
+  ['yoga', 30, 'Wade rechts', 'Seite wechseln: rechtes Bein nach hinten, Ferse unten.'],
+  ['yoga', 30, 'Oberschenkel vorne links', 'Stehend die linke Ferse zum Po ziehen, Knie zeigt nach unten.'],
+  ['yoga', 30, 'Oberschenkel vorne rechts', 'Seite wechseln, ruhig atmen.'],
+  ['yoga', 40, 'Tiefer Ausfallschritt links', 'Linker Fuss vorne, rechtes Knie am Boden, Hüfte sanft nach vorne schieben.'],
+  ['yoga', 40, 'Tiefer Ausfallschritt rechts', 'Seite wechseln: rechter Fuss vorne.'],
+  ['yoga', 45, 'Herabschauender Hund', 'Hände und Füsse am Boden, Po nach oben, Fersen abwechselnd Richtung Boden.'],
+  ['yoga', 45, 'Taube links', 'Linkes Bein angewinkelt vor dir, rechtes nach hinten gestreckt. Oberkörper sinken lassen.'],
+  ['yoga', 45, 'Taube rechts', 'Seite wechseln: rechtes Bein vorne.'],
+  ['yoga', 40, 'Liegende Drehung links', 'Auf dem Rücken, beide Knie nach links, Blick nach rechts.'],
+  ['yoga', 40, 'Liegende Drehung rechts', 'Knie nach rechts, Blick nach links.'],
+  ['yoga', 60, 'Kind', 'Knie am Boden, Po auf die Fersen, Arme lang nach vorne. Einfach atmen.']
+];
+
+let state = { done: {}, yoga: [], voice: true, sound: true, view: 'heute' };
+try {
+  const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+  if (s && typeof s === 'object') {
+    for (const [id, d] of Object.entries(s.done || {})) if (ALLRUNS[id] && isDate(d)) state.done[id] = d;
+    if (Array.isArray(s.yoga)) state.yoga = s.yoga.filter(isDate).slice(-400);
+    if (typeof s.voice === 'boolean') state.voice = s.voice;
+    if (typeof s.sound === 'boolean') state.sound = s.sound;
+  }
+} catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ done: state.done, yoga: state.yoga, voice: state.voice, sound: state.sound })); } catch (e) {} };
+
+const first = P.weeks.length ? P.weeks[0].mon : today();
+const weekNo = d => Math.min(Math.max(Math.floor(between(first, d) / 7) + 1, 1), P.weeks.length);
+const curWeek = () => P.weeks[weekNo(today()) - 1];
+const nextRun = w => w.runs.find(r => !state.done[r.id]) || null;
+let picked = null; // the run chosen on «Heute», else the next open one
+
+// ---------- Heute ----------
+function renderToday() {
+  const el = document.getElementById('v-heute'), w = curWeek();
+  if (!el || !w) return;
+  const ph = P.phases[w.phase] || ['', ''], d = today(), left = between(d, P.race.date);
+  const done = w.runs.filter(r => state.done[r.id]).length;
+  if (picked && !w.runs.some(r => r.id === picked)) picked = null;
+  const r = (picked && ALLRUNS[picked]) || nextRun(w);
+  const prev = w.n > 1 ? P.weeks[w.n - 2] : null, prevDone = prev ? prev.runs.filter(x => state.done[x.id]).length : 3;
+  let h = '<div class="wkhead"><div><span class="eyebrow">Woche ' + w.n + ' von ' + P.weeks.length + ' · ' + esc(ph[0]) + '</span>' +
+    '<span class="dates">' + esc(fmtS(w.mon) + ' – ' + fmtS(shift(w.mon, 6))) + (w.easy ? ' · <b>leichte Woche</b>' : '') + '</span></div>' +
+    '<div class="cd"><b>' + Math.max(left, 0) + '</b><span>Tage bis<br>Lausanne</span></div></div>';
+  if (d < first) h += '<p class="soft">Der Plan startet am ' + esc(fmtD(first)) + ' Du kannst Woche 1 aber schon ausprobieren.</p>';
+  else if (prev && prevDone < 2 && done === 0) h += '<p class="soft">Letzte Woche war wenig Zeit? Kein Problem. Mach einfach hier weiter. Fühlt es sich zu streng an, lauf die Läufe etwas kürzer.</p>';
+  h += '<div class="runs" role="group" aria-label="Läufe dieser Woche">' + w.runs.map((x, i) => {
+    const ok = !!state.done[x.id], on = r && r.id === x.id;
+    return '<button class="rchip' + (ok ? ' ok' : '') + (on ? ' on' : '') + '" data-pick="' + x.id + '" aria-pressed="' + on + '"><span class="tick" aria-hidden="true">' + (ok ? '✓' : i + 1) + '</span>' +
+      '<span class="rk">' + esc(KIND[x.k]) + (x.k === 'l' ? ' ★' : '') + '</span><span class="rt">' + esc(x.title) + '</span>' + (ok ? '<span class="sr">, erledigt</span>' : '') + '</button>';
+  }).join('') + '</div>';
+  if (!r) {
+    h += '<div class="card big done"><span class="eyebrow">Diese Woche</span><h2>Woche geschafft!</h2><p>Alle ' + w.runs.length + ' Läufe erledigt. Nächste Woche geht es weiter' + (w.n < P.weeks.length ? ' mit Woche ' + (w.n + 1) : '') + '.</p>' +
+      '<button class="go alt" data-yoga>Dehnen · 8 min</button></div>';
+  } else {
+    const ok = state.done[r.id];
+    h += '<div class="card big k-' + r.k + '"><span class="eyebrow">' + esc(KIND[r.k]) + (r.k === 'l' ? ' · wichtigster Lauf der Woche' : '') + '</span>' +
+      '<h2>' + esc(r.title) + '</h2><p>' + esc(r.detail) + '</p><p class="meta">' + (r.km ? 'ca. ' : '') + r.min + ' min mit Aufwärmen</p>' +
+      (ok ? '<p class="okline">✓ Erledigt am ' + esc(fmtD(ok)) + '</p><button class="lnk" data-undo="' + r.id + '">Doch nicht erledigt</button>'
+        : '<button class="go" data-run="' + r.id + '">Lauf starten</button><button class="lnk" data-mark="' + r.id + '">Schon gelaufen, nur abhaken</button>') + '</div>';
+  }
+  h += '<button class="card yoga" data-yoga><span class="eyebrow">Nach dem Lauf</span><b>Dehnen &amp; Yoga · 8 min</b><span>12 Übungen mit Ansage, auch an Tagen ohne Lauf gut.</span></button>' +
+    '<p class="soft small">Nur Zeit für 2 Läufe? Dann den langen Lauf ★ und einen lockeren.</p>';
+  el.innerHTML = h;
+}
+
+// ---------- Plan ----------
+function renderPlan() {
+  const el = document.getElementById('v-plan');
+  if (!el) return;
+  const cur = weekNo(today());
+  const groups = [];
+  P.weeks.forEach(w => { if (!groups.length || groups[groups.length - 1].id !== w.phase) groups.push({ id: w.phase, weeks: [] }); groups[groups.length - 1].weeks.push(w); });
+  const total = Object.keys(state.done).length, all = P.weeks.reduce((a, w) => a + w.runs.length, 0);
+  el.innerHTML = '<div class="card"><span class="eyebrow">Dein Weg</span><div class="bar"><div style="width:' + (total / all * 100).toFixed(1) + '%"></div></div><p class="meta">' + total + ' von ' + all + ' Läufen erledigt · ' + state.yoga.length + '× gedehnt</p></div>' +
+    groups.map(g => {
+      const ph = P.phases[g.id] || ['', ''], open = g.weeks.some(w => w.n === cur);
+      return '<details class="phase"' + (open ? ' open' : '') + '><summary><b>' + esc(ph[0]) + '</b><span>' + esc(fmtS(g.weeks[0].mon) + ' – ' + fmtS(shift(g.weeks[g.weeks.length - 1].mon, 6))) + '</span></summary><p class="soft">' + esc(ph[1]) + '</p>' +
+        g.weeks.map(w => '<div class="wrow' + (w.n === cur ? ' now' : '') + '"><div class="wn"><b>W' + w.n + '</b><span>' + esc(fmtS(w.mon)) + '</span>' + (w.easy ? '<i>leicht</i>' : '') + '</div><ul>' +
+          w.runs.map(r => '<li class="' + (state.done[r.id] ? 'ok' : '') + '"><span aria-hidden="true">' + (state.done[r.id] ? '✓' : '○') + '</span>' + esc(r.title) + (r.k === 'l' ? ' ★' : '') + (state.done[r.id] ? '<span class="sr"> (erledigt)</span>' : '') + '</li>').join('') + '</ul></div>').join('') + '</details>';
+    }).join('');
+}
+function renderSettings() {
+  const v = document.getElementById('voice'), s = document.getElementById('sound');
+  if (v) v.checked = state.voice;
+  if (s) s.checked = state.sound;
+}
+function renderAll() { renderToday(); renderPlan(); renderSettings(); }
+
+// ---------- tabs ----------
+const VIEWS = ['heute', 'plan', 'tipps'];
+function show(v, focus) {
+  if (!VIEWS.includes(v)) v = 'heute';
+  state.view = v;
+  VIEWS.forEach(id => {
+    document.getElementById('v-' + id).hidden = id !== v;
+    const t = document.getElementById('t-' + id); t.setAttribute('aria-selected', id === v); t.tabIndex = id === v ? 0 : -1;
+    if (focus && id === v) t.focus();
+  });
+  if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v);
+}
+document.querySelector('[role=tablist]').addEventListener('keydown', e => {
+  const n = VIEWS.indexOf(state.view), to = { ArrowRight: n + 1, ArrowLeft: n - 1, Home: 0, End: VIEWS.length - 1 }[e.key];
+  if (to === undefined) return;
+  e.preventDefault(); show(VIEWS[(to + VIEWS.length) % VIEWS.length], true);
+});
+
+// ---------- sound, voice, vibration ----------
+let ac = null;
+function unlock() {
+  try { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); } if (ac && ac.state === 'suspended') ac.resume(); } catch (e) { ac = null; }
+}
+addEventListener('pointerdown', unlock, { capture: true });
+function beep(times, freq) {
+  try { if (navigator.vibrate) navigator.vibrate(times > 1 ? [250, 120, 250] : 250); } catch (e) {}
+  if (!state.sound || !ac) return;
+  try {
+    for (let n = 0; n < times; n++) {
+      const t0 = ac.currentTime + n * 0.3, o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.value = freq || 880;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.35, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+      o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + 0.25);
+    }
+  } catch (e) {}
+}
+function speak(text) {
+  const live = document.getElementById('live');
+  if (live) { live.textContent = ''; setTimeout(() => { live.textContent = text; }, 50); }
+  if (!state.voice || !('speechSynthesis' in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text), vs = speechSynthesis.getVoices();
+    u.lang = 'de-DE'; u.rate = 1;
+    const v = vs.find(x => /^de(-|_)CH/i.test(x.lang)) || vs.find(x => /^de/i.test(x.lang));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+
+// ---------- player: a guided run or the stretching ----------
+const PL = document.getElementById('player');
+const BG = [...document.querySelectorAll('body > header, body > nav, body > main')];
+let G = null, gTick = null, wake = null;
+function openPlayer(kind, id) {
+  const segs = kind === 'yoga' ? YOGA : (ALLRUNS[id] || {}).seg;
+  if (!PL || !segs || !segs.length) return;
+  G = { kind, id, segs, i: 0, end: 0, left: segs[0][1], paused: false, finished: false, opener: document.activeElement, half: false };
+  PL.hidden = false; document.body.classList.add('pl-open'); BG.forEach(el => { el.inert = true; });
+  try {
+    const pol = document.permissionsPolicy || document.featurePolicy;
+    if (navigator.wakeLock && !(pol && pol.allowsFeature && !pol.allowsFeature('screen-wake-lock'))) navigator.wakeLock.request('screen').then(l => { wake = l; }, () => {});
+  } catch (e) {}
+  unlock();
+  startSeg(0);
+}
+function closePlayer() {
+  if (!G) return;
+  const op = G.opener;
+  clearInterval(gTick); gTick = null; G = null;
+  try { speechSynthesis.cancel(); } catch (e) {}
+  try { if (wake) wake.release(); } catch (e) {} wake = null;
+  PL.hidden = true; PL.innerHTML = ''; document.body.classList.remove('pl-open'); BG.forEach(el => { el.inert = false; });
+  renderAll();
+  if (op && document.contains(op)) op.focus();
+}
+function startSeg(i) {
+  G.i = i; G.left = G.segs[i][1]; G.end = Date.now() + G.left * 1000; G.paused = false; G.half = false;
+  const s = G.segs[i];
+  renderPlayer();
+  speak(G.kind === 'yoga' ? s[2] + '. ' + s[3] : s[2]);
+  if (i > 0) beep(s[0] === 'walk' ? 1 : 2, s[0] === 'walk' ? 660 : 990);
+  clearInterval(gTick); gTick = setInterval(tick, 250); tick();
+}
+function finish() {
+  clearInterval(gTick); gTick = null;
+  G.finished = true;
+  if (G.kind === 'run' && !state.done[G.id]) { state.done[G.id] = today(); }
+  if (G.kind === 'yoga') state.yoga.push(today());
+  save(); beep(3, 880);
+  speak(G.kind === 'yoga' ? 'Fertig. Gut gemacht.' : 'Geschafft! Super gemacht.');
+  renderPlayer();
+}
+function tick() {
+  if (!G || G.paused || G.finished) return;
+  const left = Math.max(0, (G.end - Date.now()) / 1000), s = G.segs[G.i];
+  const t = document.getElementById('plT'), b = document.getElementById('plBar');
+  if (t) t.textContent = fmtT(Math.ceil(left));
+  if (b) b.style.width = (100 * (1 - left / s[1])).toFixed(1) + '%';
+  if (!G.half && s[1] >= 600 && left <= s[1] / 2) { G.half = true; speak('Halbzeit. Noch ' + Math.round(left / 60) + ' Minuten.'); }
+  if (left > 0) return;
+  if (G.i + 1 < G.segs.length) startSeg(G.i + 1); else finish();
+}
+function renderPlayer() {
+  if (!G) return;
+  const s = G.segs[G.i], nx = G.segs[G.i + 1], run = G.kind === 'run' ? ALLRUNS[G.id] : null;
+  const totalLeft = G.segs.slice(G.i + 1).reduce((a, x) => a + x[1], 0);
+  let body;
+  if (G.finished) {
+    body = '<div class="pl-fin"><div class="pl-big">' + (G.kind === 'yoga' ? 'Fertig!' : 'Geschafft!') + '</div>' +
+      '<p>' + (G.kind === 'yoga' ? 'Gut gedehnt. Deine Beine sagen danke.' : esc(run.title) + ' ist abgehakt.') + '</p>' +
+      (G.kind === 'run' ? '<button class="go alt" data-pl="yoga">Jetzt dehnen · 8 min</button>' : '') +
+      '<button class="go" data-pl="close" data-autofocus>Fertig</button></div>';
+  } else {
+    body = '<div class="pl-main t-' + s[0] + '"><div class="pl-type">' + esc(SEG[s[0]]) + '</div><div class="pl-label">' + esc(s[2]) + '</div>' +
+      (G.kind === 'yoga' ? '<p class="pl-cue">' + esc(s[3]) + '</p>' : '') +
+      '<div class="pl-time" id="plT" role="timer">' + fmtT(Math.ceil(G.left)) + '</div><div class="pl-bar"><div id="plBar"></div></div>' +
+      (run && run.km && s[0] === 'run' ? '<p class="pl-cue">Die Zeit ist ein Richtwert. Hast du die km früher, tippe auf «Weiter».</p>' : '') +
+      (nx ? '<p class="pl-next">Danach: <b>' + esc(nx[2]) + '</b> · ' + fmtT(nx[1]) + '</p>' : '<p class="pl-next">Danach: <b>fertig</b></p>') +
+      '<p class="pl-rest">Abschnitt ' + (G.i + 1) + ' von ' + G.segs.length + ' · danach noch ' + fmtT(totalLeft) + '</p></div>' +
+      '<div class="pl-ctrl"><button class="pl-b" data-pl="pause" data-autofocus>' + (G.paused ? 'Weiter laufen' : 'Pause') + '</button>' +
+      '<button class="pl-b" data-pl="next">' + (nx ? 'Weiter ›' : 'Fertig ✓') + '</button></div>' +
+      '<button class="pl-x" data-pl="stop">Beenden</button>';
+  }
+  PL.innerHTML = '<div class="pl-in' + (G.finished ? ' fin' : '') + '"><div class="pl-top"><span>' + esc(G.kind === 'yoga' ? 'Dehnen & Yoga' : run.title) + '</span>' +
+    '<button class="pl-close" data-pl="stop" aria-label="Schliessen">✕</button></div>' + body + '</div>';
+  const a = PL.querySelector('[data-autofocus]');
+  if (a) a.focus({ preventScroll: true });
+}
+function plAction(b) {
+  const a = b.dataset.pl;
+  if (a === 'close') return closePlayer();
+  if (a === 'yoga') { closePlayer(); return openPlayer('yoga'); }
+  if (a === 'stop') {
+    if (G.finished) return closePlayer();
+    if (!G.confirm) { G.confirm = true; b.textContent = 'Wirklich beenden? Nochmals tippen'; return; }
+    return closePlayer();
+  }
+  if (a === 'pause') {
+    if (G.paused) { G.paused = false; G.end = Date.now() + G.left * 1000; speak('Weiter'); }
+    else { G.left = Math.max(0, (G.end - Date.now()) / 1000); G.paused = true; speak('Pause'); }
+    return renderPlayer();
+  }
+  if (a === 'next') { if (G.i + 1 < G.segs.length) startSeg(G.i + 1); else finish(); }
+}
+
+// ---------- events ----------
+document.addEventListener('click', e => {
+  const t = e.target;
+  const pb = t.closest('[data-pl]');
+  if (pb && G) { plAction(pb); return; }
+  const tab = t.closest('[role=tab]');
+  if (tab) { show(tab.dataset.v); scrollTo(0, 0); return; }
+  const pk = t.closest('[data-pick]');
+  if (pk) { picked = pk.dataset.pick; renderToday(); const again = document.querySelector('[data-pick="' + picked + '"]'); if (again) again.focus(); return; }
+  const rn = t.closest('[data-run]');
+  if (rn) { openPlayer('run', rn.dataset.run); return; }
+  if (t.closest('[data-yoga]')) { openPlayer('yoga'); return; }
+  const mk = t.closest('[data-mark]');
+  if (mk) { state.done[mk.dataset.mark] = today(); picked = null; save(); renderAll(); return; }
+  const un = t.closest('[data-undo]');
+  if (un) { delete state.done[un.dataset.undo]; picked = un.dataset.undo; save(); renderAll(); return; }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'voice') { state.voice = e.target.checked; save(); if (state.voice) speak('Sprachansage ist an.'); }
+  if (e.target.id === 'sound') { state.sound = e.target.checked; save(); if (state.sound) { unlock(); beep(1, 880); } }
+});
+document.addEventListener('keydown', e => {
+  if (!G) return;
+  if (e.key === 'Escape') { e.preventDefault(); if (G.finished) closePlayer(); return; }
+  if (e.key === 'Tab') {
+    const f = [...PL.querySelectorAll('button')];
+    if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  }
+});
+let shown = today();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && today() !== shown) { shown = today(); picked = null; renderAll(); } });
+if ('speechSynthesis' in window) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); } catch (e) {} }
+
+window.MIA = { weekNo, ALLRUNS, YOGA, nextRun };
+renderAll();
+show(location.hash.slice(1) || 'heute');
+addEventListener('hashchange', () => show(location.hash.slice(1)));
+})();
