@@ -24,7 +24,7 @@ Zwei statische Web-Apps (HTML, CSS, JavaScript, ohne Build-Schritt), veröffentl
 ## Offline und Updates
 - Der Service Worker lädt mit Internet immer zuerst die neuste Version und speichert sie. Ohne Internet nutzt er die gespeicherte.
 - Nach einem Update die App einmal ganz schliessen und neu öffnen.
-- Bei grösseren Änderungen in `sw.js` die Zeile `const CACHE = …` hochzählen (aktuell Timo `gymplan-v9`, Mia `mia-v10`).
+- Bei grösseren Änderungen in `sw.js` die Zeile `const CACHE = …` hochzählen (aktuell Timo `gymplan-v9`, Mia `mia-v11`).
 
 ## Daten
 | App | Speicher | Schlüssel |

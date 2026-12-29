@@ -59,6 +59,15 @@ function runsOf(w) {
   if (per <= 2) return [rest[0], long];
   return [...rest, ...all.slice(3, 3 + per - 3), long];
 }
+function groupRuns(list) {
+  const out = [];
+  for (const r of list) {
+    const key = (r.k === 'x' ? 'e' : r.k) + '|' + r.title, g = out.find(x => x.key === key);
+    if (g) g.runs.push(r); else out.push({ key, k: r.k === 'x' ? 'e' : r.k, title: r.title, runs: [r] });
+  }
+  const long = out.filter(g => g.k === 'l' || g.k === 'race');
+  return [...out.filter(g => !long.includes(g)), ...long];
+}
 let ALLRUNS = {};
 function rebuild() { ALLRUNS = {}; P.weeks.forEach(w => runsAll(w).forEach(r => { ALLRUNS[r.id] = r; })); }
 const validId = id => { const m = /^w(\d{1,2})-([1-7])$/.exec(id); return !!m && +m[1] >= 1 && +m[1] <= P.weeks.length; };
@@ -156,10 +165,13 @@ function renderToday() {
     '<div class="cd"><b>' + Math.max(left, 0) + '</b><span>Tage bis<br>Lausanne</span></div></div>';
   if (d < first) h += '<p class="soft">Der Plan startet am ' + esc(fmtD(first)) + ' Du kannst Woche 1 aber schon ausprobieren.</p>';
   else if (prev && prevDone < 2 && done === 0) h += '<p class="soft">Letzte Woche war wenig Zeit? Kein Problem. Mach einfach hier weiter. Fühlt es sich zu streng an, lauf die Läufe etwas kürzer.</p>';
-  h += '<div class="runs" role="group" aria-label="Läufe dieser Woche">' + wr.map((x, i) => {
-    const ok = !!state.done[x.id], on = r && r.id === x.id;
-    return '<button class="rchip' + (ok ? ' ok' : '') + (on ? ' on' : '') + '" data-pick="' + x.id + '" aria-pressed="' + on + '"><span class="tick" aria-hidden="true">' + (ok ? '✓' : i + 1) + '</span>' +
-      '<span class="rk">' + esc(KIND[x.k]) + '</span><span class="rt">' + esc(x.title) + '</span>' + (ok ? '<span class="sr">, erledigt</span>' : '') + '</button>';
+  // Same runs are shown once with a count ("32 min locker · 2 von 5"), the long run on its own line.
+  h += '<div class="runs" role="group" aria-label="Läufe dieser Woche">' + groupRuns(wr).map(g => {
+    const n = g.runs.length, d = g.runs.filter(x => state.done[x.id]).length, all = d === n;
+    const next = g.runs.find(x => !state.done[x.id]) || g.runs[0], on = !!r && g.runs.some(x => x.id === r.id);
+    const right = n > 1 ? d + ' von ' + n : g.k === 'l' ? 'Langer Lauf' : g.k === 'q' ? 'Zügig' : (all ? 'erledigt' : '');
+    return '<button class="rchip' + (all ? ' ok' : '') + (on ? ' on' : '') + '" data-pick="' + next.id + '" aria-pressed="' + on + '"><span class="tick" aria-hidden="true">' + (all ? '✓' : '') + '</span>' +
+      '<span class="rt">' + (n > 1 ? n + ' × ' : '') + esc(g.title) + '</span><span class="rk">' + esc(right) + '</span>' + (all ? '<span class="sr">, erledigt</span>' : '') + '</button>';
   }).join('') + '</div>';
   if (!r) {
     h += '<div class="card big done"><span class="eyebrow">Diese Woche</span><h2>Diese Woche ist erledigt</h2><p>Alle ' + wr.length + ' Läufe erledigt. Nächste Woche geht es weiter' + (w.n < P.weeks.length ? ' mit Woche ' + (w.n + 1) : '') + '.</p>' +
@@ -192,7 +204,8 @@ function renderPlan() {
       const ph = P.phases[g.id] || ['', ''], open = g.weeks.some(w => w.n === cur);
       return '<details class="phase"' + (open ? ' open' : '') + '><summary><b>' + esc(ph[0]) + '</b><span>' + esc(fmtS(g.weeks[0].mon) + ' – ' + fmtS(shift(g.weeks[g.weeks.length - 1].mon, 6))) + '</span></summary><p class="soft">' + esc(ph[1]) + '</p>' +
         g.weeks.map(w => '<div class="wrow' + (w.n === cur ? ' now' : '') + '"><div class="wn"><b>W' + w.n + '</b><span>' + esc(fmtS(w.mon)) + '</span>' + (w.easy ? '<i>leicht</i>' : '') + '</div><ul>' +
-          runsOf(w).map(r => '<li class="' + (state.done[r.id] ? 'ok' : '') + '"><span aria-hidden="true">' + (state.done[r.id] ? '✓' : '○') + '</span>' + esc(r.title) + (state.done[r.id] ? '<span class="sr"> (erledigt)</span>' : '') + '</li>').join('') + '</ul></div>').join('') + '</details>';
+          groupRuns(runsOf(w)).map(g => { const n = g.runs.length, d = g.runs.filter(x => state.done[x.id]).length, all = d === n;
+            return '<li class="' + (all ? 'ok' : '') + '"><span aria-hidden="true">' + (all ? '✓' : '○') + '</span>' + (n > 1 ? n + ' × ' : '') + esc(g.title) + (n > 1 && d && !all ? ' <i>(' + d + ' erledigt)</i>' : '') + (all ? '<span class="sr"> (erledigt)</span>' : '') + '</li>'; }).join('') + '</ul></div>').join('') + '</details>';
     }).join('');
 }
 function cfgCard() {
@@ -238,7 +251,7 @@ document.querySelector('[role=tablist]').addEventListener('keydown', e => {
 // ---------- sound, voice, vibration ----------
 // On iPhone, Web Audio is muted in silent mode; an <audio> element with a short WAV is not, and
 // navigator.audioSession (Safari 17+) can ask for "playback". Beeps therefore use <audio>.
-const VERSION = 'mia-v10';
+const VERSION = 'mia-v11';
 function wavBeep(freq, ms) {
   const rate = 22050, n = Math.round(rate * ms / 1000), buf = new ArrayBuffer(44 + n * 2), d = new DataView(buf);
   const str = (o, t) => { for (let i = 0; i < t.length; i++) d.setUint8(o + i, t.charCodeAt(i)); };
