@@ -43,7 +43,14 @@ Die beiden Apps sind unabhängig: Jede speichert ihre Daten nur auf dem eigenen 
 
 ## Mias Weg nach Lausanne (Mia)
 
-**Idee:** 3 Läufe pro Woche, **ohne feste Tage**. Die App zeigt immer den nächsten offenen Lauf. Reicht die Zeit nur für 2 Läufe, sind der lange Lauf ★ und ein lockerer am wichtigsten.
+**Idee:** Laufen **ohne feste Tage**. Die App zeigt immer den nächsten offenen Lauf.
+
+**Mein Plan (im Tab «Plan»):** Mia stellt selbst ein, wie sie läuft:
+- **Mein Stand:** «Einstieg mit Gehpausen» oder «Ich laufe schon 30 min» (dann ohne Gehpausen, lange Läufe ab 40 min).
+- **Läufe pro Woche:** 2 bis 7. Ab 4 kommen zusätzliche lockere Läufe dazu, der lange Lauf ★ bleibt der wichtigste.
+- **Lockere Läufe:** eigene Dauer (z. B. 32 min, mit + / −) oder «wie im Plan».
+
+Voreingestellt: «Ich laufe schon 30 min», 6 Läufe pro Woche, 32 min.
 
 **Tabs**
 - **Heute:** Woche und Phase, Tage bis Lausanne, die 3 Läufe der Woche als Kacheln und der nächste Lauf mit «Lauf starten» oder «Schon gelaufen, nur abhaken».
@@ -89,7 +96,7 @@ Als installierte App bleibt der Bildschirm im Fokus-Modus und beim geführten La
 
 - Geänderte Dateien hochladen. Mit Internet laden beide Apps automatisch die neuste Version.
 - Erscheint eine neue Version nicht: App ganz schliessen und neu öffnen, wenn nötig zweimal.
-- Bei grösseren Änderungen in der jeweiligen `sw.js` die Zeile `const CACHE = …` hochzählen (Timo: `gymplan-v4`, Mia: `mia-v2`).
+- Bei grösseren Änderungen in der jeweiligen `sw.js` die Zeile `const CACHE = …` hochzählen (Timo: `gymplan-v4`, Mia: `mia-v3`).
 
 ## Dateien
 

@@ -14,11 +14,54 @@ const fmtD = s => { const d = parseD(s); return WD[d.getDay()] + ' ' + d.getDate
 const fmtS = s => { const d = parseD(s); return d.getDate() + '.' + (d.getMonth() + 1) + '.'; };
 const fmtT = s => Math.floor(s / 60) + ':' + pad(Math.floor(s % 60));
 const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
-const KIND = { e: 'Locker', q: 'Zügig', l: 'Langer Lauf', race: 'Renntag' };
+const KIND = { e: 'Locker', q: 'Zügig', l: 'Langer Lauf', x: 'Locker', race: 'Renntag' };
 const SEG = { walk: 'Gehen', run: 'Laufen', fast: 'Zügig', yoga: 'Dehnen' };
 const YART = window.YART || {};
-const ALLRUNS = {};
-P.weeks.forEach(w => w.runs.forEach(r => { ALLRUNS[r.id] = r; }));
+// ---------- Mia's own settings: level, runs per week, length of the easy runs ----------
+// Defaults fit Mia: she already runs about 30–34 min almost every day.
+const CFG_DEF = { level: 'fit', per: 6, dur: 32 };
+const ADV_LONG = [40, 40, 45, 40, 45, 50, 50, 45, 55, 55, 60, 50]; // long runs in the base phase for runners who manage 30 min
+function contSeg(min, strides) {
+  const seg = [['walk', 180, 'Zügig gehen zum Aufwärmen'], ['run', min * 60, 'Locker laufen']];
+  for (let i = 0; i < strides; i++) seg.push(['fast', 20, 'Steigerung ' + (i + 1) + ' von ' + strides + ': schneller werden'], ['walk', 60, 'Gehen, durchatmen']);
+  seg.push(['walk', 120, 'Gehen zum Auslaufen']);
+  return seg;
+}
+const total = seg => Math.round(seg.reduce((a, x) => a + x[1], 0) / 60);
+function easy(r, min) {
+  const st = r.seg.filter(x => x[0] === 'fast').length, seg = contSeg(min, st);
+  return Object.assign({}, r, { title: min + ' min locker' + (st ? ' + Steigerungen' : ''), detail: 'Am Stück, so langsam, dass du noch reden kannst.' + (st ? ' Am Schluss ' + st + ' kurze Steigerungen von 20 s.' : ''), seg, min: total(seg) });
+}
+// All runs of a week with the settings applied, plus up to four extra easy runs (ids -4 to -7).
+function runsAll(w) {
+  const c = state.cfg, last = w.n === P.weeks.length, out = [];
+  for (const r of w.runs) {
+    let x = r;
+    if (!last && r.k === 'e') {
+      if (c.dur) x = easy(r, c.dur);
+      else if (c.level === 'fit' && w.phase === 'grund') x = easy(r, Math.max(30, r.min - 5));
+    }
+    if (!last && r.k === 'l' && c.level === 'fit' && w.phase === 'grund') {
+      const m = ADV_LONG[w.n - 1] || 40, seg = contSeg(m, 0);
+      x = Object.assign({}, r, { title: m + ' min locker', detail: 'Der längste Lauf der Woche, ganz ruhig. Gehpausen sind erlaubt.', seg, min: total(seg) });
+    }
+    out.push(x);
+  }
+  const d = c.dur || 30;
+  for (let k = 4; k <= 7; k++) { const seg = contSeg(d, 0); out.push({ id: 'w' + w.n + '-' + k, k: 'x', title: d + ' min locker', detail: 'Zusätzlicher lockerer Lauf. Ganz ruhig, nur so lange es sich gut anfühlt.', seg, min: total(seg) }); }
+  return out;
+}
+// The runs shown for a week: the long run last, extra easy runs before it.
+function runsOf(w) {
+  const all = runsAll(w), base = all.slice(0, 3), per = state.cfg.per;
+  if (w.n === P.weeks.length) return base;
+  const long = base.find(r => r.k === 'l'), rest = base.filter(r => r !== long);
+  if (per <= 2) return [rest[0], long];
+  return [...rest, ...all.slice(3, 3 + per - 3), long];
+}
+let ALLRUNS = {};
+function rebuild() { ALLRUNS = {}; P.weeks.forEach(w => runsAll(w).forEach(r => { ALLRUNS[r.id] = r; })); }
+const validId = id => { const m = /^w(\d{1,2})-([1-7])$/.exec(id); return !!m && +m[1] >= 1 && +m[1] <= P.weeks.length; };
 
 // Stretching and yoga after the run: about 8 minutes.
 const YOGA = [
@@ -36,26 +79,31 @@ const YOGA = [
   ['yoga', 60, 'Kind', 'Knie am Boden, Po auf die Fersen, Arme lang nach vorne. Einfach atmen.', 'child', 0]
 ];
 
-let state = { done: {}, yoga: [], voice: true, sound: true, intro: false, view: 'heute' };
+let state = { done: {}, yoga: [], voice: true, sound: true, intro: false, cfg: Object.assign({}, CFG_DEF), view: 'heute' };
 try {
   const s = JSON.parse(localStorage.getItem(KEY) || 'null');
   if (s && typeof s === 'object') {
-    for (const [id, d] of Object.entries(s.done || {})) if (ALLRUNS[id] && isDate(d)) state.done[id] = d;
+    for (const [id, d] of Object.entries(s.done || {})) if (validId(id) && isDate(d)) state.done[id] = d;
+    const c = s.cfg || {};
+    if (c.level === 'start' || c.level === 'fit') state.cfg.level = c.level;
+    if (Number.isInteger(c.per) && c.per >= 2 && c.per <= 7) state.cfg.per = c.per;
+    if (Number.isInteger(c.dur) && (c.dur === 0 || (c.dur >= 15 && c.dur <= 75))) state.cfg.dur = c.dur;
     if (Array.isArray(s.yoga)) state.yoga = s.yoga.filter(isDate).slice(-400);
     if (typeof s.voice === 'boolean') state.voice = s.voice;
     if (typeof s.sound === 'boolean') state.sound = s.sound;
     state.intro = s.intro === true;
   }
 } catch (e) {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ done: state.done, yoga: state.yoga, voice: state.voice, sound: state.sound, intro: state.intro })); } catch (e) {} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ done: state.done, yoga: state.yoga, voice: state.voice, sound: state.sound, intro: state.intro, cfg: state.cfg })); } catch (e) {} };
 
+rebuild();
 const first = P.weeks.length ? P.weeks[0].mon : today();
 const weekNo = d => Math.min(Math.max(Math.floor(between(first, d) / 7) + 1, 1), P.weeks.length);
 const curWeek = () => P.weeks[weekNo(today()) - 1];
-const nextRun = w => w.runs.find(r => !state.done[r.id]) || null;
+const nextRun = w => runsOf(w).find(r => !state.done[r.id]) || null;
 // ---------- achievements ----------
 const runOk = id => !!state.done[id];
-const weekDone = w => w.runs.filter(r => runOk(r.id)).length;
+const weekDone = w => runsAll(w).filter(r => runOk(r.id)).length;
 // Weeks in a row with at least 2 runs, up to this week (this week counts once it has 2).
 function streak(cur) {
   let n = 0, k = cur;
@@ -63,12 +111,13 @@ function streak(cur) {
   for (; k >= 1 && weekDone(P.weeks[k - 1]) >= 2; k--) n++;
   return n;
 }
-const longest = () => Math.max(0, ...Object.keys(state.done).map(id => ALLRUNS[id].km || 0));
-const contMin = () => Math.max(0, ...Object.keys(state.done).map(id => Math.max(0, ...ALLRUNS[id].seg.filter(x => x[0] === 'run').map(x => x[1] / 60))));
+const doneRuns = () => Object.keys(state.done).map(id => ALLRUNS[id]).filter(Boolean);
+const longest = () => Math.max(0, ...doneRuns().map(r => r.km || 0));
+const contMin = () => Math.max(0, ...doneRuns().map(r => Math.max(0, ...r.seg.filter(x => x[0] === 'run').map(x => x[1] / 60))));
 function maxStreak() { let best = 0, n = 0; for (const w of P.weeks) { n = weekDone(w) >= 2 ? n + 1 : 0; best = Math.max(best, n); } return best; }
 const BADGES = [
   ['first', 'Erster Lauf', 'Der Anfang ist gemacht.', () => Object.keys(state.done).length > 0],
-  ['week', 'Erste ganze Woche', 'Alle 3 Läufe einer Woche.', () => P.weeks.some(w => weekDone(w) === w.runs.length)],
+  ['week', 'Erste ganze Woche', 'Alle Läufe einer Woche.', () => P.weeks.some(w => weekDone(w) >= runsOf(w).length)],
   ['c20', '20 min am Stück', 'Ohne Gehpause gelaufen.', () => contMin() >= 20],
   ['s4', '4 Wochen Serie', '4 Wochen hintereinander mind. 2 Läufe.', () => maxStreak() >= 4],
   ['k5', '5 km', 'Der erste lange Lauf in km.', () => longest() >= 5],
@@ -77,7 +126,7 @@ const BADGES = [
   ['half', 'Halbzeit', 'Woche 21 erreicht.', () => P.weeks.slice(20).some(w => weekDone(w) > 0)],
   ['k15', '15 km', 'Die Ausdauer ist da.', () => longest() >= 15],
   ['k18', '18 km', 'Der längste Trainingslauf.', () => longest() >= 18],
-  ['race', 'Im Ziel!', 'Halbmarathon Lausanne.', () => Object.keys(state.done).some(id => ALLRUNS[id].k === 'race')]
+  ['race', 'Im Ziel!', 'Halbmarathon Lausanne.', () => doneRuns().some(r => r.k === 'race')]
 ];
 const earned = () => BADGES.filter(b => b[3]()).map(b => b[0]);
 function badgeGrid() {
@@ -92,22 +141,22 @@ function renderToday() {
   const el = document.getElementById('v-heute'), w = curWeek();
   if (!el || !w) return;
   const ph = P.phases[w.phase] || ['', ''], d = today(), left = between(d, P.race.date);
-  const done = w.runs.filter(r => state.done[r.id]).length;
-  if (picked && !w.runs.some(r => r.id === picked)) picked = null;
+  const wr = runsOf(w), done = wr.filter(r => state.done[r.id]).length;
+  if (picked && !wr.some(r => r.id === picked)) picked = null;
   const r = (picked && ALLRUNS[picked]) || nextRun(w);
-  const prev = w.n > 1 ? P.weeks[w.n - 2] : null, prevDone = prev ? prev.runs.filter(x => state.done[x.id]).length : 3;
+  const prev = w.n > 1 ? P.weeks[w.n - 2] : null, prevDone = prev ? weekDone(prev) : 3;
   let h = '<div class="wkhead"><div><span class="eyebrow">Woche ' + w.n + ' von ' + P.weeks.length + ' · ' + esc(ph[0]) + '</span>' +
     '<span class="dates">' + esc(fmtS(w.mon) + ' – ' + fmtS(shift(w.mon, 6))) + (w.easy ? ' · <b>leichte Woche</b>' : '') + '</span></div>' +
     '<div class="cd"><b>' + Math.max(left, 0) + '</b><span>Tage bis<br>Lausanne</span></div></div>';
   if (d < first) h += '<p class="soft">Der Plan startet am ' + esc(fmtD(first)) + ' Du kannst Woche 1 aber schon ausprobieren.</p>';
   else if (prev && prevDone < 2 && done === 0) h += '<p class="soft">Letzte Woche war wenig Zeit? Kein Problem. Mach einfach hier weiter. Fühlt es sich zu streng an, lauf die Läufe etwas kürzer.</p>';
-  h += '<div class="runs" role="group" aria-label="Läufe dieser Woche">' + w.runs.map((x, i) => {
+  h += '<div class="runs" role="group" aria-label="Läufe dieser Woche">' + wr.map((x, i) => {
     const ok = !!state.done[x.id], on = r && r.id === x.id;
     return '<button class="rchip' + (ok ? ' ok' : '') + (on ? ' on' : '') + '" data-pick="' + x.id + '" aria-pressed="' + on + '"><span class="tick" aria-hidden="true">' + (ok ? '✓' : i + 1) + '</span>' +
       '<span class="rk">' + esc(KIND[x.k]) + (x.k === 'l' ? ' ★' : '') + '</span><span class="rt">' + esc(x.title) + '</span>' + (ok ? '<span class="sr">, erledigt</span>' : '') + '</button>';
   }).join('') + '</div>';
   if (!r) {
-    h += '<div class="card big done"><span class="eyebrow">Diese Woche</span><h2>Woche geschafft!</h2><p>Alle ' + w.runs.length + ' Läufe erledigt. Nächste Woche geht es weiter' + (w.n < P.weeks.length ? ' mit Woche ' + (w.n + 1) : '') + '.</p>' +
+    h += '<div class="card big done"><span class="eyebrow">Diese Woche</span><h2>Woche geschafft!</h2><p>Alle ' + wr.length + ' Läufe erledigt. Nächste Woche geht es weiter' + (w.n < P.weeks.length ? ' mit Woche ' + (w.n + 1) : '') + '.</p>' +
       '<button class="go alt" data-yoga>Dehnen · 8 min</button></div>';
   } else {
     const ok = state.done[r.id];
@@ -119,7 +168,7 @@ function renderToday() {
   const st = streak(w.n), nb = earned().length;
   h += '<button class="pills" data-goto="plan"><span><b>' + st + '</b> ' + (st === 1 ? 'Woche' : 'Wochen') + ' in Serie</span><span><b>' + nb + '</b> von ' + BADGES.length + ' Abzeichen</span></button>';
   h += '<button class="card yoga" data-yoga><span class="eyebrow">Nach dem Lauf</span><b>Dehnen &amp; Yoga · 8 min</b><span>12 Übungen mit Ansage, auch an Tagen ohne Lauf gut.</span></button>' +
-    '<p class="soft small">Nur Zeit für 2 Läufe? Dann den langen Lauf ★ und einen lockeren.</p>';
+    '<p class="soft small">Nur Zeit für 2 Läufe? Dann den langen Lauf ★ und einen lockeren. <button class="inl" data-goto="plan" data-top="1">Plan anpassen</button></p>';
   el.innerHTML = h;
 }
 
@@ -130,16 +179,31 @@ function renderPlan() {
   const cur = weekNo(today());
   const groups = [];
   P.weeks.forEach(w => { if (!groups.length || groups[groups.length - 1].id !== w.phase) groups.push({ id: w.phase, weeks: [] }); groups[groups.length - 1].weeks.push(w); });
-  const total = Object.keys(state.done).length, all = P.weeks.reduce((a, w) => a + w.runs.length, 0);
-  el.innerHTML = '<div class="card"><span class="eyebrow">Dein Weg</span><div class="bar"><div style="width:' + (total / all * 100).toFixed(1) + '%"></div></div><p class="meta">' + total + ' von ' + all + ' Läufen erledigt · ' + state.yoga.length + '× gedehnt</p></div>' +
+  const total = P.weeks.reduce((a, w) => a + Math.min(weekDone(w), runsOf(w).length), 0), all = P.weeks.reduce((a, w) => a + runsOf(w).length, 0);
+  el.innerHTML = cfgCard() + '<div class="card"><span class="eyebrow">Dein Weg</span><div class="bar"><div style="width:' + (total / all * 100).toFixed(1) + '%"></div></div><p class="meta">' + total + ' von ' + all + ' Läufen erledigt · ' + state.yoga.length + '× gedehnt</p></div>' +
     '<h2 class="hh" id="erfolge">Abzeichen</h2>' + badgeGrid() + '<h2 class="hh">Alle Wochen</h2>' +
     groups.map(g => {
       const ph = P.phases[g.id] || ['', ''], open = g.weeks.some(w => w.n === cur);
       return '<details class="phase"' + (open ? ' open' : '') + '><summary><b>' + esc(ph[0]) + '</b><span>' + esc(fmtS(g.weeks[0].mon) + ' – ' + fmtS(shift(g.weeks[g.weeks.length - 1].mon, 6))) + '</span></summary><p class="soft">' + esc(ph[1]) + '</p>' +
         g.weeks.map(w => '<div class="wrow' + (w.n === cur ? ' now' : '') + '"><div class="wn"><b>W' + w.n + '</b><span>' + esc(fmtS(w.mon)) + '</span>' + (w.easy ? '<i>leicht</i>' : '') + '</div><ul>' +
-          w.runs.map(r => '<li class="' + (state.done[r.id] ? 'ok' : '') + '"><span aria-hidden="true">' + (state.done[r.id] ? '✓' : '○') + '</span>' + esc(r.title) + (r.k === 'l' ? ' ★' : '') + (state.done[r.id] ? '<span class="sr"> (erledigt)</span>' : '') + '</li>').join('') + '</ul></div>').join('') + '</details>';
+          runsOf(w).map(r => '<li class="' + (state.done[r.id] ? 'ok' : '') + '"><span aria-hidden="true">' + (state.done[r.id] ? '✓' : '○') + '</span>' + esc(r.title) + (r.k === 'l' ? ' ★' : '') + (state.done[r.id] ? '<span class="sr"> (erledigt)</span>' : '') + '</li>').join('') + '</ul></div>').join('') + '</details>';
     }).join('');
 }
+function cfgCard() {
+  const c = state.cfg;
+  const seg = (key, vals) => '<div class="segc" role="radiogroup" aria-label="' + (key === 'per' ? 'Läufe pro Woche' : 'Mein Stand') + '">' + vals.map(([v, l]) => '<button role="radio" data-cfg="' + key + '" data-v="' + v + '" aria-checked="' + (String(c[key]) === String(v)) + '">' + esc(l) + '</button>').join('') + '</div>';
+  const hint = c.per === 7 ? 'Tipp: Ein Ruhetag pro Woche hilft dem Körper, stärker zu werden. Mach an dem Tag lieber Dehnen & Yoga.'
+    : c.per >= 4 ? 'Die zusätzlichen Läufe sind locker. Der lange Lauf ★ bleibt der wichtigste.'
+    : c.per === 2 ? 'Mit 2 Läufen: ein lockerer und der lange Lauf ★.' : 'So wie im Plan: 2 lockere Läufe und der lange Lauf ★.';
+  return '<div class="card cfg" id="meinplan"><span class="eyebrow">Mein Plan</span><h2>So läufst du</h2>' +
+    '<div class="lab3">Mein Stand</div>' + seg('level', [['start', 'Einstieg mit Gehpausen'], ['fit', 'Ich laufe schon 30 min']]) +
+    '<div class="lab3">Läufe pro Woche</div>' + seg('per', [[2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6'], [7, '7']]) +
+    '<div class="lab3">Lockere Läufe</div><div class="durrow"><button class="pm" data-dur="-1" aria-label="1 Minute kürzer"' + (c.dur ? '' : ' disabled') + '>−</button>' +
+    '<div class="durval" aria-live="polite"><b>' + (c.dur ? c.dur + ' min' : 'wie im Plan') + '</b></div><button class="pm" data-dur="1" aria-label="1 Minute länger">+</button></div>' +
+    '<button class="inl" data-dur="plan">' + (c.dur ? 'Dauer wie im Plan' : 'Eigene Dauer: 32 min') + '</button>' +
+    '<p class="soft" style="margin:4px 0 0">' + esc(hint) + ' Änderungen gelten sofort, erledigte Läufe bleiben abgehakt.</p></div>';
+}
+function setCfg(fn) { fn(state.cfg); rebuild(); picked = null; save(); renderAll(); }
 function renderSettings() {
   const v = document.getElementById('voice'), s = document.getElementById('sound');
   if (v) v.checked = state.voice;
@@ -333,7 +397,11 @@ document.addEventListener('click', e => {
   if (t.closest('[data-intro-ok]')) { state.intro = true; save(); document.getElementById('intro').hidden = true; BG.forEach(el => { el.inert = false; }); const g = document.querySelector('.go'); if (g) g.focus(); return; }
   if (t.closest('[data-voicetest]')) { unlock(); const was = state.voice; state.voice = true; speak('Laufen. So klingt die Ansage.'); state.voice = was; beep(1, 990); return; }
   const gt = t.closest('[data-goto]');
-  if (gt) { show(gt.dataset.goto); const er = document.getElementById('erfolge'); if (er) er.scrollIntoView(); return; }
+  if (gt) { show(gt.dataset.goto); const er = document.getElementById(gt.dataset.top ? 'meinplan' : 'erfolge'); if (er) er.scrollIntoView(); return; }
+  const cf = t.closest('[data-cfg]');
+  if (cf) { const k = cf.dataset.cfg, v = cf.dataset.v; setCfg(c => { c[k] = k === 'per' ? +v : v; }); const again = document.querySelector('[data-cfg="' + k + '"][data-v="' + v + '"]'); if (again) again.focus(); return; }
+  const du = t.closest('[data-dur]');
+  if (du) { const v = du.dataset.dur; setCfg(c => { c.dur = v === 'plan' ? (c.dur ? 0 : 32) : Math.min(75, Math.max(15, (c.dur || 30) + +v)); }); const again = document.querySelector('[data-dur="' + v + '"]'); if (again) again.focus(); return; }
   const tab = t.closest('[role=tab]');
   if (tab) { show(tab.dataset.v); scrollTo(0, 0); return; }
   const pk = t.closest('[data-pick]');
@@ -369,7 +437,7 @@ let shown = today();
 document.addEventListener('visibilitychange', () => { if (!document.hidden && today() !== shown) { shown = today(); picked = null; renderAll(); } });
 if ('speechSynthesis' in window) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); } catch (e) {} }
 
-window.MIA = { weekNo, ALLRUNS, YOGA, nextRun, streak, earned, BADGES, state };
+window.MIA = { weekNo, get ALLRUNS() { return ALLRUNS; }, YOGA, nextRun, streak, earned, BADGES, state, runsOf, runsAll, rebuild };
 renderAll();
 if (!state.intro && !Object.keys(state.done).length) {
   const it = document.getElementById('intro');
