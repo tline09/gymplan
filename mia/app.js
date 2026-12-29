@@ -230,26 +230,48 @@ document.querySelector('[role=tablist]').addEventListener('keydown', e => {
 });
 
 // ---------- sound, voice, vibration ----------
-let ac = null;
+// On iPhone, Web Audio is muted in silent mode; an <audio> element with a short WAV is not, and
+// navigator.audioSession (Safari 17+) can ask for "playback". Beeps therefore use <audio>.
+const VERSION = 'mia-v5';
+function wavBeep(freq, ms) {
+  const rate = 22050, n = Math.round(rate * ms / 1000), buf = new ArrayBuffer(44 + n * 2), d = new DataView(buf);
+  const str = (o, t) => { for (let i = 0; i < t.length; i++) d.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); d.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+  d.setUint32(24, rate, true); d.setUint32(28, rate * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); str(36, 'data'); d.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const env = Math.min(1, i / 200, (n - i) / 400); d.setInt16(44 + i * 2, Math.sin(2 * Math.PI * freq * i / rate) * 0.6 * env * 32767, true); }
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+const SND = {};
+let unlocked = false;
 function unlock() {
-  try { if (!ac) { const A = window.AudioContext || window.webkitAudioContext; if (A) ac = new A(); } if (ac && ac.state === 'suspended') ac.resume(); } catch (e) { ac = null; }
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  if (unlocked) return;
+  unlocked = true;
+  try {
+    for (const f of [660, 880, 990]) { const a = new Audio(wavBeep(f, 220)); a.preload = 'auto'; SND[f] = a; }
+    const a = SND[880]; a.muted = true; a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; }, () => { a.muted = false; });
+  } catch (e) {}
 }
 addEventListener('pointerdown', unlock, { capture: true });
 function beep(times, freq) {
   try { if (navigator.vibrate) navigator.vibrate(times > 1 ? [250, 120, 250] : 250); } catch (e) {}
-  if (!state.sound || !ac) return;
-  try {
-    for (let n = 0; n < times; n++) {
-      const t0 = ac.currentTime + n * 0.3, o = ac.createOscillator(), g = ac.createGain();
-      o.type = 'sine'; o.frequency.value = freq || 880;
-      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.35, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
-      o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + 0.25);
-    }
-  } catch (e) {}
+  if (!state.sound) return;
+  const a = SND[freq] || SND[880];
+  if (!a) return;
+  for (let n = 0; n < times; n++) setTimeout(() => { try { a.currentTime = 0; a.play().catch(() => {}); } catch (e) {} }, n * 320);
 }
 // iPhone Safari drops an utterance that follows cancel() at once, and some listed voices do not work
 // in the browser. So: only cancel when something is speaking, speak a moment later, and prefer the
 // system's default German voice.
+const diag = { voice: '', voiceName: '', beep: '' };
+function showDiag() {
+  const m = document.getElementById('voiceMsg');
+  if (!m || !m.dataset.on) return;
+  let vs = []; try { vs = speechSynthesis.getVoices(); } catch (e) {}
+  m.textContent = 'Version ' + VERSION + ' · Sprachausgabe: ' + (('speechSynthesis' in window) ? 'vorhanden' : 'fehlt') +
+    ' · Stimmen: ' + vs.length + ' (deutsch: ' + vs.filter(v => /^de/i.test(v.lang)).length + ') · Stimme: ' + (diag.voiceName || '–') +
+    ' · Ansage: ' + (diag.voice || '–') + ' · Ton: ' + (diag.beep || '–') + ' · Wiedergabe-Modus: ' + (navigator.audioSession ? navigator.audioSession.type : 'nicht verfügbar');
+}
 function deVoice() {
   try {
     const vs = speechSynthesis.getVoices().filter(v => /^de/i.test(v.lang));
@@ -266,6 +288,10 @@ function speak(text) {
       const u = new SpeechSynthesisUtterance(text);
       u.lang = 'de-DE'; u.rate = 1; u.volume = 1; u.pitch = 1;
       const v = deVoice(); if (v) u.voice = v;
+      u.onstart = () => { diag.voice = 'gestartet'; showDiag(); };
+      u.onend = () => { diag.voice = 'fertig gesprochen'; showDiag(); };
+      u.onerror = e => { diag.voice = 'Fehler: ' + (e.error || 'unbekannt'); showDiag(); };
+      diag.voice = 'gesendet, wartet…'; diag.voiceName = v ? v.name + ' (' + v.lang + ')' : 'Standard';
       ss.speak(u);
       if (ss.paused) ss.resume();
     };
@@ -407,7 +433,16 @@ document.addEventListener('click', e => {
   const pb = t.closest('[data-pl]');
   if (pb && G) { plAction(pb); return; }
   if (t.closest('[data-intro-ok]')) { state.intro = true; save(); document.getElementById('intro').hidden = true; BG.forEach(el => { el.inert = false; }); const g = document.querySelector('.go'); if (g) g.focus(); return; }
-  if (t.closest('[data-voicetest]')) { unlock(); const was = state.voice; state.voice = true; speak('Laufen. So klingt die Ansage.'); state.voice = was; beep(1, 990); const m = document.getElementById('voiceMsg'); if (m) m.textContent = ('speechSynthesis' in window) ? 'Nichts gehört? Siehe Hinweise unten.' : 'Dieser Browser kann keine Sprachansage. Bitte Safari verwenden.'; return; }
+  if (t.closest('[data-voicetest]')) {
+    unlock();
+    document.querySelectorAll('#voiceMsg').forEach(m => { m.dataset.on = '1'; });
+    const was = state.voice; state.voice = true;
+    speak('Laufen. So klingt die Ansage.'); // first utterance must start inside the tap on iPhone
+    state.voice = was;
+    setTimeout(() => { const a = SND[990]; if (a) { a.currentTime = 0; a.play().then(() => { diag.beep = 'abgespielt'; showDiag(); }, err => { diag.beep = 'blockiert (' + (err && err.name) + ')'; showDiag(); }); } }, 2200);
+    showDiag(); setTimeout(showDiag, 3000);
+    return;
+  }
   const gt = t.closest('[data-goto]');
   if (gt) { show(gt.dataset.goto); const er = document.getElementById(gt.dataset.top ? 'meinplan' : 'erfolge'); if (er) er.scrollIntoView(); return; }
   const cf = t.closest('[data-cfg]');
