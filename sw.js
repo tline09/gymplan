@@ -1,6 +1,7 @@
-// Offline support: keeps the app's own files on the phone. Pages and files are served from the
-// cache at once and refreshed in the background, so a new upload arrives on the next start.
-const CACHE = 'gymplan-v2';
+// Offline support: keeps the app's own files on the phone.
+// With internet the newest files are loaded first (so updates show at once);
+// without internet the stored copy is used.
+const CACHE = 'gymplan-v3';
 const FILES = ['./', './index.html', './app.js', './art.js', './anton.woff2', './manifest.webmanifest',
   './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png'];
 
@@ -15,8 +16,12 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith(caches.open(CACHE).then(async cache => {
-    const hit = await cache.match(req, { ignoreSearch: true });
-    const fresh = fetch(req).then(res => { if (res.ok) cache.put(req, res.clone()); return res; }).catch(() => hit);
-    return hit || fresh;
+    try {
+      const res = await fetch(req, { cache: 'no-cache' });
+      if (res.ok) cache.put(req, res.clone());
+      return res;
+    } catch (err) {
+      return (await cache.match(req, { ignoreSearch: true })) || (req.mode === 'navigate' ? cache.match('./index.html') : Response.error());
+    }
   }));
 });
