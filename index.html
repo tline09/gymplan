@@ -27,6 +27,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid
 .wrap{max-width:560px;margin:0 auto;padding:0 16px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .top h1 a.home{color:inherit;text-decoration:none}
+.sdot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-left:8px;vertical-align:5px;border:0;padding:0;cursor:pointer;background:#C9C4BF}.sdot.off,.sdot.err{background:#D7261E}.sdot.busy{background:#E0A800}.sdot.ok{background:#2E9E5B}.sdot::before{content:"";display:block;margin:-16px;width:44px;height:44px}
 </style>
 </head>
 <body>
@@ -49,7 +50,7 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid
 </style>
 <header class="top">
  <div class="wrap">
-  <h1><a class="home" href="#heute" aria-label="Trainingsplan 2027, zu Heute">Trainingsplan 2027</a></h1>
+  <h1><a class="home" href="#heute" aria-label="Trainingsplan 2027, zu Heute">Trainingsplan 2027</a><button class="sdot off" id="sdot" aria-label="Abgleich: nicht verbunden" title="Abgleich: nicht verbunden" hidden></button></h1>
   <p>Muskelaufbau · 2× Ganzkörper neben 2–3× Kickboxen</p>
   <div class="sync" id="sync" role="status" hidden></div>
   <button class="cyc" id="cyc" hidden></button>

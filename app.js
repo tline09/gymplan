@@ -1089,6 +1089,15 @@ const saveGh = () => { try { if (gh) localStorage.setItem(GHKEY, JSON.stringify(
 const b64e = t => btoa(unescape(encodeURIComponent(t)));
 const b64d = t => decodeURIComponent(escape(atob(t.replace(/\s/g, ''))));
 const hhmm = () => new Date().toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
+const DOT = { off: 'nicht verbunden', busy: 'gleicht ab', ok: 'alles abgeglichen', err: 'Fehler, bitte prüfen' };
+function setDot(st) {
+  const d = document.getElementById('sdot');
+  if (!d) return;
+  if (typeof INCLAUDE !== 'undefined' && INCLAUDE) { d.hidden = true; return; }
+  d.hidden = false; d.className = 'sdot ' + st;
+  d.setAttribute('aria-label', 'Abgleich: ' + DOT[st]); d.title = 'Abgleich: ' + DOT[st];
+  if (gh) { gh.dot = st; saveGh(); }
+}
 function ghStatus(t) { const el = document.getElementById('ghMsg'); if (el) el.textContent = t; if (gh) { gh.msg = t; saveGh(); } }
 function ghSoon() { if (!gh || INCLAUDE) return; clearTimeout(ghTimer); ghTimer = setTimeout(ghSync, 4000); }
 function ghErr(st) { return st === 401 ? 'Schlüssel ungültig oder abgelaufen.' : st === 403 ? 'Der Schlüssel darf in diesem Repo nicht schreiben.' : st === 404 ? 'Repo nicht gefunden, oder der Schlüssel hat keinen Zugriff.' : 'GitHub meldet Fehler ' + st + '.'; }
@@ -1109,7 +1118,7 @@ async function ghWhy(st) {
 async function ghSync() {
   if (!gh || INCLAUDE) return;
   if (ghBusy) { ghAgain = true; return; }
-  ghBusy = true; ghStatus('Gleiche ab …');
+  ghBusy = true; ghStatus('Gleiche ab …'); setDot('busy'); let ok = false;
   try {
     for (let n = 0; n < 3; n++) {
       const r = await ghReq('GET');
@@ -1119,13 +1128,14 @@ async function ghSync() {
       const m = mergeDocs(docNow(), remote && remote.app === 'timo' ? remote : null);
       const same = remote && JSON.stringify(mergeDocs(remote, null)) === JSON.stringify(m);
       takeDoc(m);
-      if (same) { ghStatus('Alles abgeglichen · ' + hhmm()); break; }
+      if (same) { ghStatus('Alles abgeglichen · ' + hhmm()); ok = true; break; }
       const p = await ghReq('PUT', Object.assign({ message: 'Timo: Abgleich', content: b64e(JSON.stringify(m)) }, sha ? { sha } : {}));
-      if (p.ok) { ghStatus('Gespeichert · ' + hhmm()); break; }
+      if (p.ok) { ghStatus('Gespeichert · ' + hhmm()); ok = true; break; }
       if (p.status === 409 || p.status === 422) continue;
       throw new Error(await ghWhy(p.status));
     }
   } catch (e) { ghStatus(e instanceof TypeError ? 'Kein Internet. Ich versuche es später nochmals.' : e.message); }
+  setDot(ok ? 'ok' : 'err');
   ghBusy = false;
   if (ghAgain) { ghAgain = false; ghSoon(); }
 }
@@ -1147,7 +1157,7 @@ function ghAction(a) {
     if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !/^[\w.-]+\.json$/.test(file) || token.length < 20) { document.getElementById('ghMsg').textContent = 'Bitte Repo (name/repo), Datei (….json) und Schlüssel prüfen.'; return; }
     gh = { repo, file, token, msg: '' }; saveGh(); renderGh(); ghSync();
   } else if (a === 'sync') ghSync();
-  else if (a === 'off') { gh = null; saveGh(); renderGh(); }
+  else if (a === 'off') { gh = null; saveGh(); renderGh(); setDot('off'); }
 }
 let fixWhat = '';
 function doReset() {
@@ -1195,6 +1205,7 @@ document.addEventListener('click', e => {
   const vw = t.closest('[data-view]');
   if (vw) { show(vw.dataset.view); scrollTo(0, 0); return; }
   if (t.closest('[data-gl]')) { show('uebersicht'); const g = document.getElementById('begriffe'), h = g.querySelector('h2'); g.scrollIntoView(); h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); return; }
+  if (t.closest('#sdot')) { show('verlauf'); const g = document.getElementById('ghsync'); if (g) g.scrollIntoView(); return; }
   if (t.closest('a.home')) { e.preventDefault(); show('heute'); scrollTo(0, 0); return; }
   const tab = t.closest('[role=tab]');
   if (tab) { show(tab.dataset.v); scrollTo(0, 0); return; }
@@ -1318,5 +1329,6 @@ try {
   }
 } catch (e) {}
 connect();
+setDot(gh ? (gh.dot === 'ok' ? 'ok' : 'busy') : 'off');
 if (gh) ghSync();
 })();

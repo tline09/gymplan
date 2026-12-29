@@ -246,10 +246,11 @@ h1,h2,h3{font-weight:600;letter-spacing:-.015em}
 .intro li::marker{color:var(--green)}
 .intro b{font-weight:600}
 .top h1 a.home{color:inherit;text-decoration:none}
+.sdot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-left:8px;vertical-align:5px;border:0;padding:0;cursor:pointer;background:#C9C4BF}.sdot.off,.sdot.err{background:#D7261E}.sdot.busy{background:#E0A800}.sdot.ok{background:#2E9E5B}.sdot::before{content:"";display:block;margin:-16px;width:44px;height:44px}
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap"><h1><a class="home" href="#heute" aria-label="Mias Weg nach Lausanne, zu Heute">Mias Weg nach Lausanne</a></h1><p>Halbmarathon, Sonntag 24. Oktober 2027</p></div></header>
+<header class="top"><div class="wrap"><h1><a class="home" href="#heute" aria-label="Mias Weg nach Lausanne, zu Heute">Mias Weg nach Lausanne</a><button class="sdot off" id="sdot" aria-label="Abgleich: nicht verbunden" title="Abgleich: nicht verbunden" hidden></button></h1><p>Halbmarathon, Sonntag 24. Oktober 2027</p></div></header>
 <nav class="tabs" aria-label="Ansicht"><div class="wrap" role="tablist">
  <button role="tab" id="t-heute" data-v="heute" aria-controls="v-heute" tabindex="-1">Heute</button>
  <button role="tab" id="t-plan" data-v="plan" aria-controls="v-plan" tabindex="-1">Plan</button>

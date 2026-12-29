@@ -28,6 +28,7 @@ Die Daten liegen als Datei in einem **privaten** Repo. Jede Person gibt einmal p
 - **Timo** (GitHub-Version): «Verlauf» → «Abgleich über GitHub» → Repo `tline09/gymplan-daten`, Datei `timo.json`, Schlüssel einfügen → **Verbinden**.
 - **Mia:** «Tipps» → «Abgleich zwischen Geräten» → Repo `tline09/gymplan-daten`, Datei `mia.json`, Schlüssel → **Verbinden**.
 - Danach gleicht die App beim Öffnen und einige Sekunden nach jeder Änderung ab. «Jetzt abgleichen» geht auch von Hand.
+- **Punkt neben dem Titel:** rot = nicht verbunden oder Fehler, gelb = gleicht gerade ab, grün = alles abgeglichen. Antippen führt zu den Abgleich-Einstellungen.
 
 **Gut zu wissen**
 - Jede Änderung wird ein Commit im Daten-Repo. Das ist so gewollt und dient gleich als Verlauf.

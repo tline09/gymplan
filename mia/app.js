@@ -238,7 +238,7 @@ document.querySelector('[role=tablist]').addEventListener('keydown', e => {
 // ---------- sound, voice, vibration ----------
 // On iPhone, Web Audio is muted in silent mode; an <audio> element with a short WAV is not, and
 // navigator.audioSession (Safari 17+) can ask for "playback". Beeps therefore use <audio>.
-const VERSION = 'mia-v9';
+const VERSION = 'mia-v10';
 function wavBeep(freq, ms) {
   const rate = 22050, n = Math.round(rate * ms / 1000), buf = new ArrayBuffer(44 + n * 2), d = new DataView(buf);
   const str = (o, t) => { for (let i = 0; i < t.length; i++) d.setUint8(o + i, t.charCodeAt(i)); };
@@ -315,6 +315,15 @@ const saveGh = () => { try { if (gh) localStorage.setItem(GHKEY, JSON.stringify(
 const b64e = t => btoa(unescape(encodeURIComponent(t)));
 const b64d = t => decodeURIComponent(escape(atob(t.replace(/\s/g, ''))));
 const localDoc = () => ({ v: 1, app: 'mia', updated: state.updated || 0, done: state.done, yoga: state.yoga, cfg: state.cfg });
+const DOT = { off: 'nicht verbunden', busy: 'gleicht ab', ok: 'alles abgeglichen', err: 'Fehler, bitte prüfen' };
+function setDot(st) {
+  const d = document.getElementById('sdot');
+  if (!d) return;
+  if (typeof INCLAUDE !== 'undefined' && INCLAUDE) { d.hidden = true; return; }
+  d.hidden = false; d.className = 'sdot ' + st;
+  d.setAttribute('aria-label', 'Abgleich: ' + DOT[st]); d.title = 'Abgleich: ' + DOT[st];
+  if (gh) { gh.dot = st; saveGh(); }
+}
 function ghStatus(t) { const el = document.getElementById('ghMsg'); if (el) el.textContent = t; if (gh) { gh.msg = t; saveGh(); } }
 function ghSoon() { if (!gh) return; clearTimeout(ghTimer); ghTimer = setTimeout(ghSync, 4000); }
 function ghErr(st) { return st === 401 ? 'Schlüssel ungültig oder abgelaufen.' : st === 403 ? 'Der Schlüssel darf in diesem Repo nicht schreiben.' : st === 404 ? 'Repo nicht gefunden, oder der Schlüssel hat keinen Zugriff darauf.' : 'GitHub meldet Fehler ' + st + '.'; }
@@ -352,7 +361,7 @@ function applyRemote(d) {
 async function ghSync() {
   if (!gh) return;
   if (ghBusy) { ghAgain = true; return; }
-  ghBusy = true; ghStatus('Gleiche ab …');
+  ghBusy = true; ghStatus('Gleiche ab …'); setDot('busy'); let ok = false;
   try {
     for (let tries = 0; tries < 3; tries++) {
       const r = await ghReq('GET');
@@ -363,17 +372,18 @@ async function ghSync() {
       if (remote && remote.app === 'mia' && ((remote.updated || 0) > (state.updated || 0) || (empty && (remote.updated || 0) > 0))) {
         applyRemote(remote);
         ghStatus('Daten geladen · ' + new Date().toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }));
-        break;
+        ok = true; break;
       }
-      if (remote && (remote.updated || 0) === (state.updated || 0)) { ghStatus('Alles abgeglichen · ' + new Date().toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })); break; }
+      if (remote && (remote.updated || 0) === (state.updated || 0)) { ghStatus('Alles abgeglichen · ' + new Date().toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })); ok = true; break; }
       const p = await ghReq('PUT', Object.assign({ message: 'Mia: Abgleich', content: b64e(JSON.stringify(localDoc(), null, 1)) }, sha ? { sha } : {}));
-      if (p.ok) { ghStatus('Gespeichert · ' + new Date().toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })); break; }
+      if (p.ok) { ghStatus('Gespeichert · ' + new Date().toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })); ok = true; break; }
       if (p.status === 409 || p.status === 422) continue; // changed in the meantime: load again
       throw new Error(await ghWhy(p.status));
     }
   } catch (e) {
     ghStatus(e instanceof TypeError ? 'Kein Internet. Ich versuche es später nochmals.' : e.message);
   }
+  setDot(ok ? 'ok' : 'err');
   ghBusy = false;
   if (ghAgain) { ghAgain = false; ghSoon(); }
 }
@@ -394,7 +404,7 @@ function ghAction(a) {
     if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !/^[\w.-]+\.json$/.test(file) || token.length < 20) { const m = document.getElementById('ghMsg'); if (m) m.textContent = 'Bitte Repo (name/repo), Datei (….json) und Schlüssel prüfen.'; return; }
     gh = { repo, file, token, msg: '' }; saveGh(); renderGh(); ghSync();
   } else if (a === 'sync') ghSync();
-  else if (a === 'off') { gh = null; saveGh(); renderGh(); }
+  else if (a === 'off') { gh = null; saveGh(); renderGh(); setDot('off'); }
 }
 
 // ---------- backup file: export and import ----------
@@ -615,6 +625,7 @@ document.addEventListener('click', e => {
   if (cf) { const k = cf.dataset.cfg, v = cf.dataset.v; setCfg(c => { c[k] = k === 'per' ? +v : v; }); const again = document.querySelector('[data-cfg="' + k + '"][data-v="' + v + '"]'); if (again) again.focus(); return; }
   const du = t.closest('[data-dur]');
   if (du) { const v = du.dataset.dur; setCfg(c => { c.dur = v === 'plan' ? (c.dur ? 0 : 32) : Math.min(75, Math.max(15, (c.dur || 30) + +v)); }); const again = document.querySelector('[data-dur="' + v + '"]'); if (again) again.focus(); return; }
+  if (t.closest('#sdot')) { show('tipps'); const g = document.getElementById('ghsync'); if (g) g.scrollIntoView(); return; }
   if (t.closest('a.home')) { e.preventDefault(); show('heute'); scrollTo(0, 0); return; }
   const tab = t.closest('[role=tab]');
   if (tab) { show(tab.dataset.v); scrollTo(0, 0); return; }
@@ -658,6 +669,7 @@ if ('speechSynthesis' in window) { try { speechSynthesis.getVoices(); speechSynt
 
 window.MIA = { resetDays, resetWeek, localDoc, applyRemote, weekNo, get ALLRUNS() { return ALLRUNS; }, YOGA, nextRun, streak, earned, BADGES, state, runsOf, runsAll, rebuild };
 renderAll();
+setDot(gh ? (gh.dot === 'ok' ? 'ok' : 'busy') : 'off');
 if (gh) ghSync();
 if (!state.intro && !Object.keys(state.done).length && !gh) {
   const it = document.getElementById('intro');
