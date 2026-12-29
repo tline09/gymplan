@@ -1,7 +1,7 @@
 // Offline support: keeps the app's own files on the phone.
 // With internet the newest files are loaded first (so updates show at once);
 // without internet the stored copy is used.
-const CACHE = 'gymplan-v5';
+const CACHE = 'gymplan-v6';
 const FILES = ['./', './index.html', './app.js', './art.js', './anton.woff2', './manifest.webmanifest',
   './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png'];
 

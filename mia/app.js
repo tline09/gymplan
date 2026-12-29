@@ -238,7 +238,7 @@ document.querySelector('[role=tablist]').addEventListener('keydown', e => {
 // ---------- sound, voice, vibration ----------
 // On iPhone, Web Audio is muted in silent mode; an <audio> element with a short WAV is not, and
 // navigator.audioSession (Safari 17+) can ask for "playback". Beeps therefore use <audio>.
-const VERSION = 'mia-v7';
+const VERSION = 'mia-v8';
 function wavBeep(freq, ms) {
   const rate = 22050, n = Math.round(rate * ms / 1000), buf = new ArrayBuffer(44 + n * 2), d = new DataView(buf);
   const str = (o, t) => { for (let i = 0; i < t.length; i++) d.setUint8(o + i, t.charCodeAt(i)); };
@@ -318,7 +318,18 @@ const localDoc = () => ({ v: 1, app: 'mia', updated: state.updated || 0, done: s
 function ghStatus(t) { const el = document.getElementById('ghMsg'); if (el) el.textContent = t; if (gh) { gh.msg = t; saveGh(); } }
 function ghSoon() { if (!gh) return; clearTimeout(ghTimer); ghTimer = setTimeout(ghSync, 4000); }
 function ghErr(st) { return st === 401 ? 'Schlüssel ungültig oder abgelaufen.' : st === 403 ? 'Der Schlüssel darf in diesem Repo nicht schreiben.' : st === 404 ? 'Repo nicht gefunden, oder der Schlüssel hat keinen Zugriff darauf.' : 'GitHub meldet Fehler ' + st + '.'; }
-async function ghReq(method, body) {
+
+// A 404 from GitHub can mean "file not there yet" or "key cannot see the repo": ask the repo itself.
+async function ghWhy(st) {
+  if (st !== 404 && st !== 403) return ghErr(st);
+  try {
+    const r = await fetch('https://api.github.com/repos/' + gh.repo, { cache: 'no-store', headers: { Authorization: 'Bearer ' + gh.token, Accept: 'application/vnd.github+json' } });
+    if (r.status === 401) return ghErr(401);
+    if (r.status === 404) return 'Der Schlüssel sieht das Repo nicht. Auf GitHub beim Schlüssel «Repository access» auf «Only select repositories» stellen und ' + gh.repo.split('/')[1] + ' wählen.';
+    if (r.ok) return 'Der Schlüssel darf keine Dateien schreiben. Auf GitHub beim Schlüssel «Permissions → Contents» auf «Read and write» stellen.';
+  } catch (e) {}
+  return ghErr(st);
+}async function ghReq(method, body) {
   return fetch('https://api.github.com/repos/' + gh.repo + '/contents/' + encodeURIComponent(gh.file), {
     method, cache: 'no-store',
     headers: Object.assign({ Authorization: 'Bearer ' + gh.token, Accept: 'application/vnd.github+json' }, body ? { 'Content-Type': 'application/json' } : {}),
@@ -347,7 +358,7 @@ async function ghSync() {
       const r = await ghReq('GET');
       let remote = null, sha;
       if (r.ok) { const j = await r.json(); sha = j.sha; try { remote = JSON.parse(b64d(j.content || '')); } catch (e) { remote = null; } }
-      else if (r.status !== 404) throw new Error(ghErr(r.status));
+      else if (r.status !== 404) throw new Error(await ghWhy(r.status));
       const empty = !Object.keys(state.done).length && !state.yoga.length;
       if (remote && remote.app === 'mia' && ((remote.updated || 0) > (state.updated || 0) || (empty && (remote.updated || 0) > 0))) {
         applyRemote(remote);
@@ -358,7 +369,7 @@ async function ghSync() {
       const p = await ghReq('PUT', Object.assign({ message: 'Mia: Abgleich', content: b64e(JSON.stringify(localDoc(), null, 1)) }, sha ? { sha } : {}));
       if (p.ok) { ghStatus('Gespeichert · ' + new Date().toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })); break; }
       if (p.status === 409 || p.status === 422) continue; // changed in the meantime: load again
-      throw new Error(ghErr(p.status));
+      throw new Error(await ghWhy(p.status));
     }
   } catch (e) {
     ghStatus(e instanceof TypeError ? 'Kein Internet. Ich versuche es später nochmals.' : e.message);

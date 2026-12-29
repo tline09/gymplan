@@ -1092,7 +1092,18 @@ const hhmm = () => new Date().toLocaleTimeString('de-CH', { hour: '2-digit', min
 function ghStatus(t) { const el = document.getElementById('ghMsg'); if (el) el.textContent = t; if (gh) { gh.msg = t; saveGh(); } }
 function ghSoon() { if (!gh || INCLAUDE) return; clearTimeout(ghTimer); ghTimer = setTimeout(ghSync, 4000); }
 function ghErr(st) { return st === 401 ? 'Schlüssel ungültig oder abgelaufen.' : st === 403 ? 'Der Schlüssel darf in diesem Repo nicht schreiben.' : st === 404 ? 'Repo nicht gefunden, oder der Schlüssel hat keinen Zugriff.' : 'GitHub meldet Fehler ' + st + '.'; }
-const ghReq = (method, body) => fetch('https://api.github.com/repos/' + gh.repo + '/contents/' + encodeURIComponent(gh.file), {
+
+// A 404 from GitHub can mean "file not there yet" or "key cannot see the repo": ask the repo itself.
+async function ghWhy(st) {
+  if (st !== 404 && st !== 403) return ghErr(st);
+  try {
+    const r = await fetch('https://api.github.com/repos/' + gh.repo, { cache: 'no-store', headers: { Authorization: 'Bearer ' + gh.token, Accept: 'application/vnd.github+json' } });
+    if (r.status === 401) return ghErr(401);
+    if (r.status === 404) return 'Der Schlüssel sieht das Repo nicht. Auf GitHub beim Schlüssel «Repository access» auf «Only select repositories» stellen und ' + gh.repo.split('/')[1] + ' wählen.';
+    if (r.ok) return 'Der Schlüssel darf keine Dateien schreiben. Auf GitHub beim Schlüssel «Permissions → Contents» auf «Read and write» stellen.';
+  } catch (e) {}
+  return ghErr(st);
+}const ghReq = (method, body) => fetch('https://api.github.com/repos/' + gh.repo + '/contents/' + encodeURIComponent(gh.file), {
   method, cache: 'no-store', body: body ? JSON.stringify(body) : undefined,
   headers: Object.assign({ Authorization: 'Bearer ' + gh.token, Accept: 'application/vnd.github+json' }, body ? { 'Content-Type': 'application/json' } : {}) });
 async function ghSync() {
@@ -1104,7 +1115,7 @@ async function ghSync() {
       const r = await ghReq('GET');
       let remote = null, sha;
       if (r.ok) { const j = await r.json(); sha = j.sha; try { remote = JSON.parse(b64d(j.content || '')); } catch (e) {} }
-      else if (r.status !== 404) throw new Error(ghErr(r.status));
+      else if (r.status !== 404) throw new Error(await ghWhy(r.status));
       const m = mergeDocs(docNow(), remote && remote.app === 'timo' ? remote : null);
       const same = remote && JSON.stringify(mergeDocs(remote, null)) === JSON.stringify(m);
       takeDoc(m);
@@ -1112,7 +1123,7 @@ async function ghSync() {
       const p = await ghReq('PUT', Object.assign({ message: 'Timo: Abgleich', content: b64e(JSON.stringify(m)) }, sha ? { sha } : {}));
       if (p.ok) { ghStatus('Gespeichert · ' + hhmm()); break; }
       if (p.status === 409 || p.status === 422) continue;
-      throw new Error(ghErr(p.status));
+      throw new Error(await ghWhy(p.status));
     }
   } catch (e) { ghStatus(e instanceof TypeError ? 'Kein Internet. Ich versuche es später nochmals.' : e.message); }
   ghBusy = false;
