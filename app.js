@@ -260,9 +260,9 @@ const BADGES = [
   ['s4', '4 Wochen Serie', '4 Wochen hintereinander 2× Gym.'],
   ['k20', '20× Kickboxen', 'Zwanzig Kickbox-Trainings eingetragen.'],
   ['cyc', 'Ein ganzer Zyklus', '7 Wochen Training durchgezogen.'],
-  ['t25', '25 Trainings', 'Ein Vierteljahrhundert.'],
+  ['t25', '25 Trainings', '25 Einheiten im Gym.'],
   ['s8', '8 Wochen Serie', '8 Wochen hintereinander 2× Gym.'],
-  ['t50', '50 Trainings', 'Halbe Hundert.']
+  ['t50', '50 Trainings', '50 Einheiten im Gym.']
 ];
 function badgesFor(days, kicks, cycle) {
   const n = Object.values(days).filter(w => doneCount(w) > 0).length, ms = maxGymStreak(days);
@@ -273,7 +273,39 @@ function badgesFor(days, kicks, cycle) {
   return BADGES.filter(b => got[b[0]]).map(b => b[0]);
 }
 
-window.GYM = { NAMES, RETIRED, phaseAt, LEGS, normalize, merge, canon, nSets, target, secs, numKg, numReps, fmtKg, advice, warning, series, exportText, normPrefs, normKick, showN, PROG, ALT, SCHEMA, DEFAULT_WEEK, gymStreak, badgesFor, BADGES };
+// Merge two whole documents (this device and a backup or the GitHub file). Per set, per day and
+// per setting the newer change wins, as in the database sync.
+function mergeDocs(a, b) {
+  const out = { v: 1, app: 'timo', days: {}, kicks: {}, cycle: null, cycleUpdated: 0, prefs: normPrefs(null) };
+  for (const d of [a, b]) {
+    if (!d || typeof d !== 'object') continue;
+    for (const raw of Object.values(d.days || {})) {
+      const w = normalize(raw); if (!w) continue;
+      const k = w.date + '_' + w.session; out.days[k] = out.days[k] ? merge(out.days[k], w) : w;
+    }
+    for (const raw of Object.values(d.kicks || {})) {
+      const k = normKick(raw); if (!k) continue;
+      if (!out.kicks[k.date] || k.t > out.kicks[k.date].t) out.kicks[k.date] = k;
+    }
+    if (isDate(d.cycle) && num(d.cycleUpdated) >= out.cycleUpdated) { out.cycle = d.cycle; out.cycleUpdated = num(d.cycleUpdated); }
+    const p = normPrefs(d.prefs); if (p.updated >= out.prefs.updated) out.prefs = p;
+  }
+  return out;
+}
+// Clear all entries from one date to another with fresh times, so the clearing wins everywhere.
+function clearRange(days, kicks, from, to, now) {
+  const touched = [];
+  for (const [k, w] of Object.entries(days)) {
+    if (w.date < from || w.date > to) continue;
+    for (const id of Object.keys(w.sets)) w.sets[id] = w.sets[id].map(() => ({ kg: null, reps: null, done: false, t: now }));
+    w.feel = null; w.feelT = now; w.note = ''; w.noteT = now; w.updated = now;
+    touched.push('w:' + k);
+  }
+  for (const [d, k] of Object.entries(kicks)) if (d >= from && d <= to && k.kind) { kicks[d] = { v: 1, date: d, kind: null, t: now }; touched.push('k:' + d); }
+  return touched;
+}
+
+window.GYM = { NAMES, RETIRED, phaseAt, LEGS, normalize, merge, canon, nSets, target, secs, numKg, numReps, fmtKg, advice, warning, series, exportText, normPrefs, normKick, showN, PROG, ALT, SCHEMA, DEFAULT_WEEK, gymStreak, badgesFor, BADGES, mergeDocs, clearRange };
 if (!document.getElementById('v-a')) return; // loaded by a test, not the page
 
 // ---------- state ----------
@@ -316,7 +348,7 @@ const base = () => 'data/users/' + uid;
 const plain = o => JSON.parse(JSON.stringify(o));
 
 function queue(item) {
-  saveLocal();
+  saveLocal(); ghSoon();
   pending.add(item);
   clearTimeout(flushTimer); flushTimer = setTimeout(flush, 700);
 }
@@ -500,7 +532,7 @@ function renderToday() {
       (done ? '<div class="prog"><div class="bar"><div style="width:' + (done / tot * 100).toFixed(1) + '%"></div></div><span>' + done + ' / ' + tot + '</span></div>' : '') +
       (c && c.week === 7 ? '<p class="warn">Deload-Woche: halbe Sätze, gleiches Gewicht.</p>' : '') +
       (warn ? '<p class="warn">' + esc(warn) + '</p>' : '') +
-      '<button class="go" data-focus="' + k + '">' + (done >= tot ? 'Geschafft · ansehen' : done ? 'Weitermachen' : 'Los geht’s') + '</button>' +
+      '<button class="go" data-focus="' + k + '">' + (done >= tot ? 'Erledigt · ansehen' : done ? 'Weitermachen' : 'Training starten') + '</button>' +
       '<div class="links"><button class="lnk" data-view="' + k + '">Übungen als Liste</button><button class="lnk" data-focus="' + other + '">Lieber ' + esc(INFO[other][0]) + '</button></div></div>';
   } else {
     const m = YEAR.months.find(x => x.m === d.slice(0, 7)), first = YEAR.phases[0];
@@ -689,9 +721,9 @@ function renderBadges() {
   const el = document.getElementById('badges');
   if (!el) return;
   const got = badgesFor(state.days, state.kicks, state.cycle);
-  el.innerHTML = BADGES.map(b => { const ok = got.includes(b[0]); return '<div class="badge' + (ok ? ' ok' : '') + '"><span class="medal" aria-hidden="true">' + (ok ? '★' : '·') + '</span><b>' + esc(b[1]) + '</b><span>' + esc(b[2]) + '</span>' + (ok ? '' : '<span class="sr"> (noch offen)</span>') + '</div>'; }).join('');
+  el.innerHTML = BADGES.map(b => { const ok = got.includes(b[0]); return '<div class="badge' + (ok ? ' ok' : '') + '"><span class="medal" aria-hidden="true">' + (ok ? '✓' : '') + '</span><b>' + esc(b[1]) + '</b><span>' + esc(b[2]) + '</span>' + (ok ? '' : '<span class="sr"> (noch offen)</span>') + '</div>'; }).join('');
 }
-function renderAll() { const cs = document.getElementById('chartEx'); if (cs && !cs.contains(document.activeElement)) { const v = cs.value; cs.innerHTML = ''; fillChartSelect(); if (v && [...cs.options].some(o => o.value === v)) cs.value = v; } renderWeek(); renderSession('a'); renderSession('b'); renderHistory(); renderCycle(); renderKickToday(); renderYear(); renderToday(); renderBadges(); }
+function renderAll() { const cs = document.getElementById('chartEx'); if (cs && !cs.contains(document.activeElement)) { const v = cs.value; cs.innerHTML = ''; fillChartSelect(); if (v && [...cs.options].some(o => o.value === v)) cs.value = v; } renderWeek(); renderSession('a'); renderSession('b'); renderHistory(); renderCycle(); renderKickToday(); renderYear(); renderToday(); renderBadges(); renderGh(); }
 
 // ---------- tabs ----------
 const TABS = TABV.map(v => document.getElementById('t-' + v));
@@ -867,7 +899,7 @@ function renderFocus(keep) {
 }
 function warmScreen() {
   return '<div class="fx-main"><div class="fx-no">Zuerst</div><h2 id="fxName">Aufwärmen · 10 min</h2><ol class="fx-list">' +
-    WARM.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol><button class="fx-go" data-f="warmok" data-autofocus>Aufgewärmt · los</button>' +
+    WARM.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol><button class="fx-go" data-f="warmok" data-autofocus>Aufgewärmt, weiter</button>' +
     '<button class="fx-link" data-f="warmok">Überspringen</button></div>';
 }
 function stepper(k, val, unit, label) {
@@ -913,8 +945,8 @@ function restScreen() {
 function finishScreen() {
   const s = F.s, w = peek(s), [done, tot] = counts(s);
   const fresh = badgesFor(state.days, state.kicks, state.cycle).filter(b => !F.before.includes(b)), st = gymStreak(state.days, today());
-  return '<div class="fx-main fx-fin"><div class="fx-big">Geschafft!</div><p>' + done + ' von ' + tot + ' Sätzen · ' + esc(INFO[s][0]) + (st ? ' · ' + st + ' ' + (st === 1 ? 'Woche' : 'Wochen') + ' in Serie' : '') + '</p>' +
-    fresh.map(id => { const b = BADGES.find(x => x[0] === id); return '<div class="newb"><span aria-hidden="true">★</span><b>Neues Abzeichen: ' + esc(b[1]) + '</b><span>' + esc(b[2]) + '</span></div>'; }).join('') +
+  return '<div class="fx-main fx-fin"><div class="fx-big">Geschafft</div><p>' + done + ' von ' + tot + ' Sätzen · ' + esc(INFO[s][0]) + (st ? ' · ' + st + ' ' + (st === 1 ? 'Woche' : 'Wochen') + ' in Serie' : '') + '</p>' +
+    fresh.map(id => { const b = BADGES.find(x => x[0] === id); return '<div class="newb"><span aria-hidden="true">✓</span><b>Neues Abzeichen: ' + esc(b[1]) + '</b><span>' + esc(b[2]) + '</span></div>'; }).join('') +
     '<div class="feel"><div class="lab">Wie war’s?</div><div class="feelrow" role="group" aria-label="Gefühl">' +
     [1, 2, 3, 4, 5].map(f => '<button class="fb" data-feel="' + s + '" data-fv="' + f + '" aria-pressed="' + (w.feel === f) + '"><b>' + f + '</b>' + FEEL[f] + '</button>').join('') + '</div></div>' +
     (s === 'b' ? '<button class="fx-sm" data-f="fin">Runden-Finisher starten (optional)</button>' : '') +
@@ -1016,6 +1048,106 @@ document.addEventListener('keydown', e => {
   }
 });
 
+
+// ---------- backup file, optional GitHub sync, and resetting today or this week ----------
+const docNow = () => ({ v: 1, app: 'timo', days: state.days, kicks: state.kicks, cycle: state.cycle, cycleUpdated: state.cycleUpdated, prefs: state.prefs });
+function takeDoc(m) {
+  state.days = {}; for (const [k, w] of Object.entries(m.days)) if (hasData(w)) state.days[k] = w;
+  state.kicks = m.kicks; state.cycle = m.cycle; state.cycleUpdated = m.cycleUpdated; state.prefs = m.prefs;
+  saveLocal(); renderAll();
+}
+async function exportData() {
+  const name = 'trainingsplan-sicherung-' + today() + '.json', msg = document.getElementById('bkMsg');
+  const file = new File([JSON.stringify(Object.assign(docNow(), { exported: new Date().toISOString() }))], name, { type: 'application/json' });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Trainingsplan: Sicherung' }); msg.textContent = 'Sicherung geteilt.'; return; } }
+  catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  msg.textContent = 'Sicherung «' + name + '» gespeichert.';
+}
+function importFile(f) {
+  const msg = document.getElementById('bkMsg');
+  if (!f) return;
+  if (f.size > 5e6) { msg.textContent = 'Die Datei ist zu gross.'; return; }
+  const r = new FileReader();
+  r.onload = () => {
+    let d = null; try { d = JSON.parse(r.result); } catch (e) {}
+    if (!d || d.app !== 'timo') { msg.textContent = 'Das ist keine Sicherung dieser App.'; return; }
+    const before = Object.keys(state.days).length;
+    takeDoc(mergeDocs(docNow(), d));
+    for (const k of Object.keys(state.days)) pending.add('w:' + k);
+    for (const k of Object.keys(state.kicks)) pending.add('k:' + k);
+    pending.add('p'); pending.add('c'); if (db) flush(); ghSoon();
+    msg.textContent = 'Sicherung übernommen: ' + (Object.keys(state.days).length - before) + ' neue Trainings, bestehende zusammengeführt.';
+  };
+  r.readAsText(f);
+}
+// GitHub: a file in a private repo, with the person's own key kept only on this device.
+const GHKEY = 'gymplan-gh', INCLAUDE = !!(window.claude && window.claude.use);
+let gh = null, ghTimer = null, ghBusy = false, ghAgain = false;
+try { const g = JSON.parse(localStorage.getItem(GHKEY) || 'null'); if (g && g.repo && g.file && g.token) gh = g; } catch (e) {}
+const saveGh = () => { try { if (gh) localStorage.setItem(GHKEY, JSON.stringify(gh)); else localStorage.removeItem(GHKEY); } catch (e) {} };
+const b64e = t => btoa(unescape(encodeURIComponent(t)));
+const b64d = t => decodeURIComponent(escape(atob(t.replace(/\s/g, ''))));
+const hhmm = () => new Date().toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' });
+function ghStatus(t) { const el = document.getElementById('ghMsg'); if (el) el.textContent = t; if (gh) { gh.msg = t; saveGh(); } }
+function ghSoon() { if (!gh || INCLAUDE) return; clearTimeout(ghTimer); ghTimer = setTimeout(ghSync, 4000); }
+function ghErr(st) { return st === 401 ? 'Schlüssel ungültig oder abgelaufen.' : st === 403 ? 'Der Schlüssel darf in diesem Repo nicht schreiben.' : st === 404 ? 'Repo nicht gefunden, oder der Schlüssel hat keinen Zugriff.' : 'GitHub meldet Fehler ' + st + '.'; }
+const ghReq = (method, body) => fetch('https://api.github.com/repos/' + gh.repo + '/contents/' + encodeURIComponent(gh.file), {
+  method, cache: 'no-store', body: body ? JSON.stringify(body) : undefined,
+  headers: Object.assign({ Authorization: 'Bearer ' + gh.token, Accept: 'application/vnd.github+json' }, body ? { 'Content-Type': 'application/json' } : {}) });
+async function ghSync() {
+  if (!gh || INCLAUDE) return;
+  if (ghBusy) { ghAgain = true; return; }
+  ghBusy = true; ghStatus('Gleiche ab …');
+  try {
+    for (let n = 0; n < 3; n++) {
+      const r = await ghReq('GET');
+      let remote = null, sha;
+      if (r.ok) { const j = await r.json(); sha = j.sha; try { remote = JSON.parse(b64d(j.content || '')); } catch (e) {} }
+      else if (r.status !== 404) throw new Error(ghErr(r.status));
+      const m = mergeDocs(docNow(), remote && remote.app === 'timo' ? remote : null);
+      const same = remote && JSON.stringify(mergeDocs(remote, null)) === JSON.stringify(m);
+      takeDoc(m);
+      if (same) { ghStatus('Alles abgeglichen · ' + hhmm()); break; }
+      const p = await ghReq('PUT', Object.assign({ message: 'Timo: Abgleich', content: b64e(JSON.stringify(m)) }, sha ? { sha } : {}));
+      if (p.ok) { ghStatus('Gespeichert · ' + hhmm()); break; }
+      if (p.status === 409 || p.status === 422) continue;
+      throw new Error(ghErr(p.status));
+    }
+  } catch (e) { ghStatus(e instanceof TypeError ? 'Kein Internet. Ich versuche es später nochmals.' : e.message); }
+  ghBusy = false;
+  if (ghAgain) { ghAgain = false; ghSoon(); }
+}
+function renderGh() {
+  const el = document.getElementById('ghsync');
+  if (!el) return;
+  if (INCLAUDE) { el.hidden = true; return; }
+  el.innerHTML = '<h2>Abgleich über GitHub (Test)</h2>' + (gh
+    ? '<p class="empty">Verbunden mit <b>' + esc(gh.repo) + '</b>, Datei <b>' + esc(gh.file) + '</b>.</p><p class="empty" id="ghMsg" role="status" style="font-size:14px;margin-top:6px">' + esc(gh.msg || '') + '</p><button class="btn2" data-gh="sync">Jetzt abgleichen</button> <button class="lnk" data-gh="off">Trennen</button>'
+    : '<p class="empty">Speichert deine Trainings in einer Datei in einem privaten GitHub-Repo, damit sie auf jedem Gerät gleich sind. Den Schlüssel gibst du einmal pro Gerät ein, er bleibt auf dem Gerät.</p>' +
+      '<label class="fl">Repo<input id="ghRepo" value="tline09/gymplan-daten" autocomplete="off" autocapitalize="off" spellcheck="false"></label>' +
+      '<label class="fl">Datei<input id="ghFile" value="timo.json" autocomplete="off" autocapitalize="off" spellcheck="false"></label>' +
+      '<label class="fl">Schlüssel (Fine-grained Token)<input id="ghToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label>' +
+      '<button class="btn2" data-gh="on">Verbinden</button><p class="empty" id="ghMsg" role="status" style="font-size:14px;margin-top:8px"></p>');
+}
+function ghAction(a) {
+  if (a === 'on') {
+    const repo = document.getElementById('ghRepo').value.trim(), file = document.getElementById('ghFile').value.trim(), token = document.getElementById('ghToken').value.trim();
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !/^[\w.-]+\.json$/.test(file) || token.length < 20) { document.getElementById('ghMsg').textContent = 'Bitte Repo (name/repo), Datei (….json) und Schlüssel prüfen.'; return; }
+    gh = { repo, file, token, msg: '' }; saveGh(); renderGh(); ghSync();
+  } else if (a === 'sync') ghSync();
+  else if (a === 'off') { gh = null; saveGh(); renderGh(); }
+}
+let fixWhat = '';
+function doReset() {
+  const d = today(), from = fixWhat === 'day' ? d : shift(d, -weekIdx(d));
+  const touched = clearRange(state.days, state.kicks, from, d, Date.now());
+  touched.forEach(x => pending.add(x));
+  saveLocal(); if (db) { clearTimeout(flushTimer); flushTimer = setTimeout(flush, 300); } ghSoon();
+  renderAll();
+  document.getElementById('fixMsg').textContent = touched.length ? 'Zurückgesetzt.' : 'Da war nichts eingetragen.';
+}
+
 // ---------- copy history ----------
 async function copyHistory() {
   const text = exportText(state.days, state.kicks), msg = document.getElementById('copyMsg'), box = document.getElementById('copyBox');
@@ -1036,6 +1168,17 @@ document.addEventListener('click', e => {
   if (fa && F) { focusAction(fa); return; }
   const fo = t.closest('[data-focus]');
   if (fo) { openFocus(fo.dataset.focus); return; }
+  if (t.closest('[data-bk="export"]')) { exportData(); return; }
+  if (t.closest('[data-bk="import"]')) { document.getElementById('bkFile').click(); return; }
+  const ga = t.closest('[data-gh]'); if (ga) { ghAction(ga.dataset.gh); return; }
+  const fx = t.closest('[data-fix]');
+  if (fx) {
+    fixWhat = fx.dataset.fix; const d = today();
+    document.getElementById('fixText').textContent = fixWhat === 'day' ? 'Alle Einträge von heute (' + fmtD(d) + ') löschen: Sätze, Gefühl, Notiz und Kickboxen?' : 'Alle Einträge dieser Woche (ab ' + fmtD(shift(d, -weekIdx(d))) + ') löschen?';
+    document.getElementById('fixConfirm').hidden = false; document.getElementById('fixNo').focus(); return;
+  }
+  if (t.closest('#fixNo')) { document.getElementById('fixConfirm').hidden = true; return; }
+  if (t.closest('#fixYes')) { document.getElementById('fixConfirm').hidden = true; doReset(); return; }
   if (t.closest('[data-erfolge]')) { show('verlauf'); const b = document.getElementById('erfolge'); if (b) b.scrollIntoView(); return; }
   if (t.closest('[data-intro-ok]')) { try { localStorage.setItem('gymplan-intro', '1'); } catch (err) {} document.getElementById('intro').hidden = true; BG0.forEach(el => { el.inert = false; }); const g = document.querySelector('#v-heute .go'); if (g) g.focus(); return; }
   const vw = t.closest('[data-view]');
@@ -1122,6 +1265,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.id === 'bkFile') { importFile(t.files[0]); t.value = ''; return; }
   if (t.dataset.wd) { setPrefs(p => { p.week[+t.dataset.wd] = t.value; }); renderWeek(); renderSession('a'); renderSession('b'); }
   else if (t.id === 'sound') { setPrefs(p => { p.sound = t.checked; }); if (t.checked) { unlockAudio(); beep(1, 880); } }
   else if (t.id === 'chartEx') drawChart();
@@ -1143,6 +1287,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   if (today() !== shownDay) { shownDay = today(); renderAll(); }
   if (pending.size) { retryDelay = 2000; flush(); }
+  ghSync();
 });
 const chartEl = document.getElementById('chart');
 if (chartEl && window.ResizeObserver) { const ro = new ResizeObserver(() => drawChart()); ro.observe(chartEl); }
@@ -1161,4 +1306,5 @@ try {
   }
 } catch (e) {}
 connect();
+if (gh) ghSync();
 })();

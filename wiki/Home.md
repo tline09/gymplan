@@ -10,6 +10,7 @@ Willkommen! Hier steht alles zu den zwei Trainings-Apps für den **Halbmarathon 
 ## Für alle
 - [Installation auf dem iPhone](Installation.md)
 - [Häufige Fragen und Probleme](FAQ.md)
+- [Sichern, Zurücksetzen und Abgleich](Abgleich.md)
 
 ## Trainingsplan 2027 (Timo)
 - [Erste Schritte](Timo-Erste-Schritte.md)

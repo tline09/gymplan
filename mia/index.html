@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1E5B47">
+<meta name="theme-color" content="#F7F5F0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mias Lauf">
@@ -13,7 +13,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <title>Mias Weg nach Lausanne</title>
 <style>
-@font-face{font-family:Bricolage;src:url(./bricolage-800.woff2) format("woff2");font-weight:800;font-display:swap}
+@font-face{font-family:Fraunces;src:url(./fraunces-600.woff2) format("woff2");font-weight:600;font-display:swap}
 :root{color-scheme:light;--bg:#F5F0E8;--card:#FFFFFF;--ink:#1C2623;--soft:#56605C;--line:#E2DBD0;--green:#1E5B47;--green2:#E2EDE7;--coral:#B8432C;--coral2:#FBE8E2;--sand:#EDE3D3;--disp:Bricolage,"Avenir Next",system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -172,10 +172,83 @@ body.pl-open{overflow:hidden}
 .durval b{font-family:var(--disp);font-weight:800;font-size:26px}
 .inl{border:0;background:transparent;padding:0;color:var(--green);font-weight:700;text-decoration:underline;text-underline-offset:3px;min-height:44px;font-size:15px;align-self:flex-start}
 .soft .inl{min-height:0;font-size:14px}
+
+.fixrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.fixrow .go{min-height:52px;font-size:18px}
+.confirm{margin-top:10px;padding:12px;border-radius:14px;background:var(--coral2)}
+.fl{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:14px;margin:8px 0}
+.fl input{min-height:48px;border:2px solid var(--line);border-radius:12px;padding:0 12px;font:16px system-ui,sans-serif;background:#fff}
+@media(max-width:380px){.fixrow{grid-template-columns:1fr}}
+
+/* fresh, natural look */
+:root{--bg:#F7F5F0;--card:#FFFFFF;--ink:#22302B;--soft:#5E6863;--line:#E5DFD4;--green:#2F5D4E;--green2:#EAF0EC;--coral:#AF4F37;--coral2:#F8EBE5;--sand:#F0EADF;--disp:Fraunces,Georgia,"Times New Roman",serif}
+h1,h2,h3{font-weight:600;letter-spacing:-.015em}
+.top{background:transparent;color:var(--ink);padding:calc(22px + env(safe-area-inset-top)) 0 4px}
+.top h1{font-size:30px}
+.top p{color:var(--soft);opacity:1;font-size:15px;margin-top:4px}
+.tabs button{font-family:system-ui,-apple-system,sans-serif;font-weight:600;font-size:16px}
+.tabs button[aria-selected=true]{border-bottom-color:var(--ink);border-bottom-width:2px}
+.eyebrow{text-transform:none;letter-spacing:0;font-size:14px;font-weight:600;color:var(--soft)}
+.wkhead .dates b{color:var(--soft);font-weight:600}
+.cd b{font-weight:600;font-size:32px;color:var(--ink)}
+.runs{grid-template-columns:1fr;gap:0;background:var(--card);border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.rchip{flex-direction:row;align-items:center;gap:12px;min-height:56px;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 16px}
+.rchip:last-child{border-bottom:0}
+.rchip .tick{margin:0;width:26px;height:26px;flex:none;background:transparent;border:1.5px solid #C5BCAE;font-size:13px;color:var(--soft)}
+.rchip .rt{order:2;font-size:16px;font-weight:500;color:var(--ink)}
+.rchip .rk{order:3;margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400;font-size:14px}
+.rchip.on{border-color:var(--line);background:var(--green2)}
+.rchip.ok .tick{background:var(--green);border-color:var(--green);color:#fff}
+.rchip.ok .rt{color:var(--soft)}
+.card{border-radius:16px;border:1px solid var(--line);padding:20px}
+.card.k-l{box-shadow:none}
+.card.big{gap:8px}
+.card.big h2{font-size:36px;margin-top:2px}
+.go{border-radius:14px;font-family:system-ui,-apple-system,sans-serif;font-weight:600;font-size:19px;min-height:58px;background:var(--coral);margin-top:6px}
+.go.alt{background:var(--green)}
+.card.yoga{background:var(--card)}
+.card.yoga b{font-weight:600;font-size:21px}
+.card.done{background:var(--green2)}
+.pills{display:block;margin:0 0 12px;padding:0 4px;color:var(--soft);font-size:14px}
+.pills span{display:inline;background:none;padding:0;border:0;border-radius:0;font-size:14px}
+.pills span+span::before{content:" · "}
+.pills b{display:inline;font-family:inherit;font-size:inherit;font-weight:700;color:var(--ink)}
+.hh{font-size:23px}
+.badge{border:1px solid var(--line);border-radius:12px;opacity:.6}
+.badge.ok{opacity:1;box-shadow:none;border-color:var(--green)}
+.badge .medal{width:28px;height:28px;font-size:14px;background:var(--sand)}
+.badge.ok .medal{background:var(--green)}
+.newb div>span:first-child{background:var(--green)}
+.phase{border:1px solid var(--line)}
+.phase summary b{font-weight:600}
+.wrow.now{background:var(--green2)}
+.wn b{font-weight:600}
+.tip{border:1px solid var(--line);border-radius:16px}
+.tip h2{font-size:21px}
+.tip li::marker{color:var(--green)}
+.segc button{border-width:1.5px;font-weight:600}
+.segc button[aria-checked=true]{background:var(--ink);border-color:var(--ink)}
+.durrow .pm{border-width:1.5px}
+.durval b{font-family:system-ui,-apple-system,sans-serif;font-weight:600;font-size:21px}
+.inl{color:var(--ink)}
+.sec2{border-width:1.5px;border-color:var(--ink);color:var(--ink);border-radius:12px;font-weight:600}
+.pl-main{border-radius:20px}
+.pl-type{font-weight:600;text-transform:none;font-size:58px;letter-spacing:-.02em}
+.pl-time{font-family:system-ui,-apple-system,sans-serif;font-weight:300;font-size:96px;letter-spacing:-.03em}
+.pl-label{font-weight:600}
+.pl-b{font-family:system-ui,-apple-system,sans-serif;font-weight:600;font-size:19px;border-radius:14px;min-height:64px}
+.pl-pocket{border-radius:14px}
+.pl-big{font-weight:600;font-size:46px;color:var(--ink)}
+.pl-main.t-yoga .pl-type{font-size:30px}
+.pk-type{font-weight:600;text-transform:none}
+.pk-time{font-family:system-ui,-apple-system,sans-serif;font-weight:300}
+.intro-in{border-radius:20px 20px 0 0}
+.intro li::marker{color:var(--green)}
+.intro b{font-weight:600}
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap"><h1>Mias Weg nach Lausanne</h1><p>Halbmarathon · So 24.10.2027 · Ziel: gut ankommen</p></div></header>
+<header class="top"><div class="wrap"><h1>Mias Weg nach Lausanne</h1><p>Halbmarathon, Sonntag 24. Oktober 2027</p></div></header>
 <nav class="tabs" aria-label="Ansicht"><div class="wrap" role="tablist">
  <button role="tab" id="t-heute" data-v="heute" aria-controls="v-heute" tabindex="-1">Heute</button>
  <button role="tab" id="t-plan" data-v="plan" aria-controls="v-plan" tabindex="-1">Plan</button>
@@ -189,7 +262,7 @@ body.pl-open{overflow:hidden}
   <li>Wie oft pro Woche (2–7×) und wie lange deine lockeren Läufe sind, stellst du unter «Plan» → «Mein Plan» ein. Welchen Tag du nimmst, entscheidest du.</li>
   <li>«Heute» zeigt immer den nächsten offenen Lauf. Tippe oben auf einen anderen, wenn er besser passt.</li>
   <li>«Lauf starten» sagt dir an, wann du läufst und wann du gehst. Das Handy kann in der Tasche bleiben.</li>
-  <li>Der lange Lauf ★ ist der wichtigste. Reicht die Zeit nur für 2 Läufe: den langen und einen lockeren.</li>
+  <li>Der lange Lauf ist der wichtigste. Reicht die Zeit nur für 2 Läufe: den langen und einen lockeren.</li>
   <li>Jede 4. Woche ist leichter. Da erholt sich der Körper und wird stärker.</li>
  </ul></div>
  <div class="tip"><h2>Tempo: langsam ist richtig</h2><ul>
@@ -225,6 +298,14 @@ body.pl-open{overflow:hidden}
   <li>Langsam starten. Die ersten 5 km sollen sich zu leicht anfühlen.</li>
   <li>An jedem Verpflegungsposten ein paar Schlucke trinken.</li>
  </ul></div>
+ <div class="tip"><h2>Daten sichern</h2>
+  <p class="soft">Speichere ab und zu eine Sicherung, z. B. in der Dateien-App oder per Mail an dich. Auf einem neuen Gerät oder in einem anderen Browser lädst du sie wieder.</p>
+  <div class="fixrow"><button class="sec2" data-bk="export">Sicherung herunterladen</button><button class="sec2" data-bk="import">Sicherung laden</button></div>
+  <input type="file" id="bkFile" accept="application/json,.json" hidden>
+  <div class="confirm" id="bkConfirm" hidden><span id="bkText"></span><div class="fixrow"><button class="go" data-bk-yes>Laden</button><button class="sec2" data-bk-no>Abbrechen</button></div></div>
+  <p class="soft" id="bkMsg" role="status" style="margin-top:8px"></p>
+ </div>
+ <div class="tip" id="ghsync"></div>
  <div class="tip"><h2>Einstellungen</h2>
   <label class="chk"><input type="checkbox" id="voice"> Sprachansage (Laufen, Gehen, Übungen)</label>
   <label class="chk"><input type="checkbox" id="sound"> Ton beim Wechsel</label>
@@ -232,13 +313,13 @@ body.pl-open{overflow:hidden}
   <p class="soft" id="voiceMsg" role="status" style="margin:6px 0 0"></p>
   <p class="soft" style="margin-top:8px"><b>Keine Ansage auf dem iPhone?</b> Stummmodus ausschalten (Aktionstaste oder Kontrollzentrum), Lautstärke während der Test-Ansage mit den Seitentasten hochstellen. Unter Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen prüfen, ob eine deutsche Stimme geladen ist.</p>
   <p class="soft">Auf dem iPhone ist der Ton nur hörbar, wenn der Stummmodus aus ist. Während eines Laufs bleibt der Bildschirm an, wenn die App auf dem Home-Bildschirm installiert ist.</p>
-  <p class="soft">Deine Läufe werden nur auf diesem Gerät gespeichert. Kein Konto, keine Daten im Internet.</p>
+  <p class="soft">Deine Läufe werden auf diesem Gerät gespeichert. Ohne Abgleich (siehe unten) gibt es kein Konto und keine Daten im Internet.</p>
   <p class="soft">Der Plan ersetzt keine ärztliche Beratung. Bei gesundheitlichen Fragen vor dem Start abklären lassen.</p>
  </div>
 </section>
 </main>
 <div class="intro" id="intro" role="dialog" aria-modal="true" aria-labelledby="introH" hidden><div class="intro-in">
- <span class="eyebrow">Willkommen</span><h2 id="introH">Hallo Mia!</h2>
+ <h2 id="introH">Hallo Mia</h2>
  <ol>
   <li><b>Laufen, wann es dir passt.</b> «Heute» zeigt immer den nächsten Lauf. Wie oft und wie lange du läufst, stellst du unter «Plan» → «Mein Plan» ein.</li>
   <li><b>«Lauf starten»</b> sagt dir an, wann du läufst und wann du gehst. Mit dem <b>Taschen-Modus</b> kann das Handy in die Tasche.</li>
@@ -246,7 +327,7 @@ body.pl-open{overflow:hidden}
   <li>Nach dem Lauf: <b>Dehnen</b> mit Bildern und Ansage. Für dranbleiben gibt es <b>Abzeichen</b>.</li>
  </ol>
  <button class="sec2" data-voicetest>Sprachansage testen</button>
- <button class="go" data-intro-ok>Los geht’s</button>
+ <button class="go" data-intro-ok>Loslegen</button>
 </div></div>
 <div class="player" id="player" role="dialog" aria-modal="true" aria-label="Geführtes Training" hidden></div>
 <span class="sr" id="live" aria-live="polite"></span>

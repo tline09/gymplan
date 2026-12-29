@@ -299,6 +299,12 @@ ul.list li::marker{color:var(--red)}
 @media(max-width:420px){.wedit{grid-template-columns:minmax(0,1fr)}}
 .chk{display:flex;align-items:center;gap:10px;margin-top:16px;min-height:44px;font-weight:600}
 .chk input{width:22px;height:22px;accent-color:var(--red)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row2 .btn2{margin-top:10px}
+.fl{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:14px;margin:10px 0}
+.fl input{min-height:46px;border:1.5px solid #C9C4BF;padding:0 10px;font:16px system-ui,sans-serif;background:#fff}
+.lnk{border:0;background:transparent;color:var(--soft);text-decoration:underline;min-height:44px}
+@media(max-width:380px){.row2{grid-template-columns:1fr}}
 </style>
 <section id="v-jahr" role="tabpanel" aria-labelledby="t-jahr" hidden></section>
 <style>
@@ -360,12 +366,24 @@ ul.list li::marker{color:var(--red)}
   <label class="chk"><input type="checkbox" id="sound"> Ton am Ende der Pause und im Finisher</label>
  </div>
  <div class="sec">
+  <h2>Vertippt?</h2>
+  <p class="empty">Einzelne Sätze tippst du im Training einfach nochmals an. Hier löschst du alles von heute oder von dieser Woche.</p>
+  <div class="row2"><button class="btn2" data-fix="day">Heute zurücksetzen</button><button class="btn2" data-fix="week">Diese Woche zurücksetzen</button></div>
+  <div class="confirm" id="fixConfirm" hidden style="margin-top:12px"><span id="fixText"></span><button class="yes" id="fixYes">Löschen</button><button class="no" id="fixNo">Abbrechen</button></div>
+  <p class="empty" id="fixMsg" role="status" style="font-size:14px;margin-top:8px"></p>
+ </div>
+ <div class="sec">
   <h2>Daten sichern</h2>
-  <p class="empty" style="margin-bottom:4px">Kopiert deinen ganzen Verlauf als Text, zum Einfügen in Excel oder Google Sheets.</p>
+  <p class="empty" style="margin-bottom:4px">Eine Sicherungsdatei nimmst du auf ein neues Gerät oder in einen anderen Browser mit. Beim Laden werden die Einträge zusammengeführt, nichts geht verloren.</p>
+  <div class="row2"><button class="btn2" data-bk="export">Sicherung herunterladen</button><button class="btn2" data-bk="import">Sicherung laden</button></div>
+  <input type="file" id="bkFile" accept="application/json,.json" hidden>
+  <p id="bkMsg" class="empty" style="font-size:14px;margin-top:10px" role="status"></p>
+  <p class="empty" style="margin-top:14px">Oder als Text für Excel oder Google Sheets:</p>
   <button class="btn2" id="copyBtn">Verlauf kopieren</button>
   <p id="copyMsg" class="empty" style="font-size:14px;margin-top:10px" role="status"></p>
   <textarea id="copyBox" class="notes" rows="6" readonly hidden aria-label="Verlauf als Text"></textarea>
  </div>
+ <div class="sec" id="ghsync"></div>
 </section>
 </main>
 
@@ -462,7 +480,7 @@ body.fx-open{overflow:hidden}
  <span class="when" style="font-size:14px;font-weight:700;color:var(--red-ink);text-transform:uppercase;letter-spacing:.08em">So funktioniert’s</span><h2 id="introH">Trainingsplan 2027</h2>
  <ol>
   <li><b>«Heute»</b> zeigt dir, was dran ist: Gym, Kickboxen oder Laufen.</li>
-  <li>Im Gym tippst du auf <b>«Los geht’s»</b>: eine Übung pro Bildschirm, ein Knopf pro Satz, die Pause läuft von selbst.</li>
+  <li>Im Gym tippst du auf <b>«Training starten»</b>: eine Übung pro Bildschirm, ein Knopf pro Satz, die Pause läuft von selbst.</li>
   <li>Beim <b>ersten Mal</b> wählst du die Gewichte. Danach füllt die App sie aus und sagt dir, wann du steigern kannst.</li>
   <li>Bleib dran: <b>Serien und Abzeichen</b> findest du unter «Verlauf».</li>
  </ol>
@@ -479,6 +497,80 @@ body.fx-open{overflow:hidden}
 </div>
 <span class="sr" id="tlive" aria-live="polite"></span>
 
+<style>
+/* fresher, calmer look: red and Anton stay for the big moments, everything else is quieter */
+:root{--bg:#F6F5F3;--line:#E7E3DF}
+h1,h2,h3{text-transform:none;letter-spacing:0}
+.top{background:#fff;color:var(--ink);padding:18px 0 8px}
+.top::after{display:none}
+.top h1{font-size:30px;text-transform:uppercase;letter-spacing:.01em}
+.top h1::after{content:"";display:inline-block;width:9px;height:9px;background:var(--red);margin-left:6px;vertical-align:4px;border-radius:50%}
+.top p{color:var(--soft);font-weight:500;font-size:14px}
+.cyc{background:var(--red-deep);color:var(--red-ink);font-family:system-ui,-apple-system,sans-serif;font-weight:700;font-size:13px;text-transform:none;letter-spacing:0;border-radius:999px;min-height:32px;padding:4px 14px}
+.cyc.deload{background:#111010;color:#fff}
+.tabs{background:#fff}
+.tabs button{font-family:system-ui,-apple-system,sans-serif!important;font-weight:600;font-size:16px!important;text-transform:none;letter-spacing:0;min-height:50px}
+.tabs button span{display:none}
+.tabs button[aria-selected=true]{border-bottom-width:3px}
+main{padding-top:18px}
+.sec{border-top:0;border:1px solid var(--line);border-radius:16px;padding:20px}
+.sec h2,.hh{font-family:system-ui,-apple-system,sans-serif;font-weight:700;font-size:21px;letter-spacing:-.01em}
+.lab{font-family:system-ui,-apple-system,sans-serif;font-weight:700;font-size:16px;text-transform:none;letter-spacing:0}
+.hero{border-top:0;border:1px solid var(--line);border-radius:18px;padding:22px 20px 18px}
+.hero .when{text-transform:none;letter-spacing:0;font-size:14px;font-weight:600;color:var(--soft)}
+.hero h2{text-transform:uppercase;font-size:54px}
+.go{font-family:system-ui,-apple-system,sans-serif;font-weight:700;font-size:20px;text-transform:none;letter-spacing:0;border-radius:14px;min-height:62px}
+.btn2{font-family:system-ui,-apple-system,sans-serif;font-weight:600;font-size:15px;text-transform:none;letter-spacing:0;border-radius:12px;border-width:1.5px;border-color:var(--ink);color:var(--ink)}
+.also button{font-family:system-ui,-apple-system,sans-serif;font-weight:600;font-size:15px;text-transform:none;border-radius:12px;border-width:1.5px}
+.pills span{border-left:0;border:1px solid var(--line);border-radius:14px}
+.wk div{border-radius:10px}
+.day{border-radius:10px}
+.day .d{font-family:system-ui,-apple-system,sans-serif;font-weight:700;font-size:14px}
+.ex{border-radius:16px;overflow:hidden;border-bottom-width:1px}
+.ex.done{border-color:var(--red)}
+.head h2{text-transform:uppercase}
+.body h3{font-size:28px;text-transform:uppercase}
+.chip{border-radius:999px}
+.set{border-radius:50%;border-width:1.5px}
+.kg,.rp{border-radius:8px}
+.rest{border-radius:12px;font-family:system-ui,-apple-system,sans-serif;font-weight:700;font-size:15px;text-transform:none;border-width:1.5px}
+.swap{border-radius:10px}
+.last,.warn,.altnow{border-left:0;border-radius:10px}
+.fb{border-radius:12px;border-width:1.5px}
+.kb{border-radius:12px;border-width:1.5px}
+.reset{border-radius:12px}
+.confirm{border-radius:12px}
+.wo{border-radius:14px}
+.wo summary b,.pd summary b,.wo.kick b{font-family:system-ui,-apple-system,sans-serif;font-weight:700;font-size:17px;text-transform:none}
+.step b{font-family:system-ui,-apple-system,sans-serif;font-weight:700;font-size:16px;text-transform:none}
+.yr .cd span{font-family:system-ui,-apple-system,sans-serif;font-weight:600;font-size:16px;text-transform:none}
+.tl .ph{border-radius:6px}
+.badge{border-radius:14px}
+.badge .medal{border-radius:50%;font-size:15px}
+.newb{border-left:0;border-radius:14px}
+.newb>span:first-child{border-radius:50%}
+.intro-in{border-top:0;border-radius:22px 22px 0 0}
+.intro h2{text-transform:uppercase}
+.fx-top{border-bottom-color:var(--line)}
+.fx-x{border-radius:50%}
+.fx-set{font-family:system-ui,-apple-system,sans-serif;font-weight:700;font-size:18px;text-transform:none}
+.fx-main h2{text-transform:uppercase}
+.fx-no{letter-spacing:.04em}
+.fx-pips i{border-radius:50%;border-width:1.5px}
+.fx-pm{border-radius:14px;border-width:1.5px;font-weight:300}
+.fx-val,.fx-edit{border-radius:14px}
+.fx-go{font-family:system-ui,-apple-system,sans-serif;font-weight:700;font-size:24px;text-transform:none;letter-spacing:0;border-radius:16px}
+.fx-go2{font-family:system-ui,-apple-system,sans-serif;font-weight:700;font-size:21px;text-transform:none;border-radius:14px}
+.fx-sm,.fx-opt{border-radius:12px;border-width:1.5px}
+.fx-tip{border-left:0;border-radius:12px}
+.fx-panel{border-radius:14px}
+.fx-next{border-radius:14px}
+.fx-npic{border-radius:10px;overflow:hidden}
+.fx-lab{font-family:system-ui,-apple-system,sans-serif;font-weight:600;font-size:15px;letter-spacing:.08em}
+.fx-big{text-transform:uppercase}
+.timer{border-top:0}
+.timer button{border-radius:10px}
+</style>
 <script src="./art.js"></script>
 <script src="./app.js"></script>
 <script>

@@ -16,10 +16,13 @@ App ganz schliessen (vom unteren Rand nach oben wischen und die App wegwischen) 
 Das Handy nicht mit der Seitentaste sperren: Gesperrt kann das iPhone die App anhalten. Stattdessen den **Taschen-Modus** nutzen (Mia) und die App auf dem Home-Bildschirm installieren, damit der Bildschirm an bleibt.
 
 **Meine Einträge sind weg.**
-Die Daten liegen nur im Browser-Speicher des Geräts. Sie gehen verloren, wenn die App gelöscht oder in Safari «Verlauf und Websitedaten löschen» gewählt wird. Timo kann im Tab «Verlauf» mit «Verlauf kopieren» eine Sicherung machen.
+Die Daten liegen im Browser-Speicher des Geräts. Safari und die App auf dem Home-Bildschirm haben je einen eigenen Speicher, darum immer gleich öffnen. Sicherung und Abgleich: siehe [Sichern, Zurücksetzen und Abgleich](Abgleich.md).
 
 **Kann ich auf zwei Geräten trainieren?**
-Die GitHub-Versionen gleichen nicht zwischen Geräten ab. Am besten immer dasselbe Handy nutzen. (Timos Version in Claude gleicht zwischen seinen Geräten ab, speichert aber getrennt von der GitHub-Version.)
+Ja, mit dem Abgleich über GitHub oder mit einer Sicherungsdatei (siehe [Abgleich](Abgleich.md)). Timos Version in Claude gleicht selbst ab, speichert aber getrennt von der GitHub-Version.
+
+**Ich habe mich vertippt.**
+Einzelne Einträge direkt zurücknehmen. Für alles von heute oder dieser Woche gibt es «Heute zurücksetzen» und «Diese Woche zurücksetzen».
 
 **Eine Woche ist ausgefallen.**
 Kein Problem, nichts nachholen. Einfach mit der aktuellen Woche weitermachen. Nach Krankheit die erste Woche etwas kürzer laufen bzw. leichtere Gewichte.

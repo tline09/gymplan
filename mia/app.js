@@ -92,9 +92,15 @@ try {
     if (typeof s.voice === 'boolean') state.voice = s.voice;
     if (typeof s.sound === 'boolean') state.sound = s.sound;
     state.intro = s.intro === true;
+    state.updated = typeof s.updated === 'number' ? s.updated : 0;
   }
 } catch (e) {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ done: state.done, yoga: state.yoga, voice: state.voice, sound: state.sound, intro: state.intro, cfg: state.cfg })); } catch (e) {} };
+// save(true) marks a change of the training data (synced); save(false) only device settings.
+const save = (data = true) => {
+  if (data) state.updated = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify({ done: state.done, yoga: state.yoga, voice: state.voice, sound: state.sound, intro: state.intro, cfg: state.cfg, updated: state.updated })); } catch (e) {}
+  if (data) ghSoon();
+};
 
 rebuild();
 const first = P.weeks.length ? P.weeks[0].mon : today();
@@ -122,16 +128,16 @@ const BADGES = [
   ['s4', '4 Wochen Serie', '4 Wochen hintereinander mind. 2 Läufe.', () => maxStreak() >= 4],
   ['k5', '5 km', 'Der erste lange Lauf in km.', () => longest() >= 5],
   ['y10', '10× gedehnt', 'Zehnmal Dehnen & Yoga.', () => state.yoga.length >= 10],
-  ['k10', '10 km', 'Zweistellig!', () => longest() >= 10],
+  ['k10', '10 km', 'Zum ersten Mal 10 km.', () => longest() >= 10],
   ['half', 'Halbzeit', 'Woche 21 erreicht.', () => P.weeks.slice(20).some(w => weekDone(w) > 0)],
   ['k15', '15 km', 'Die Ausdauer ist da.', () => longest() >= 15],
   ['k18', '18 km', 'Der längste Trainingslauf.', () => longest() >= 18],
-  ['race', 'Im Ziel!', 'Halbmarathon Lausanne.', () => doneRuns().some(r => r.k === 'race')]
+  ['race', 'Im Ziel', 'Halbmarathon Lausanne.', () => doneRuns().some(r => r.k === 'race')]
 ];
 const earned = () => BADGES.filter(b => b[3]()).map(b => b[0]);
 function badgeGrid() {
   const got = earned();
-  return '<div class="badges">' + BADGES.map(b => { const ok = got.includes(b[0]); return '<div class="badge' + (ok ? ' ok' : '') + '"><span class="medal" aria-hidden="true">' + (ok ? '★' : '·') + '</span><b>' + esc(b[1]) + '</b><span>' + esc(b[2]) + '</span>' + (ok ? '' : '<span class="sr"> (noch offen)</span>') + '</div>'; }).join('') + '</div>';
+  return '<div class="badges">' + BADGES.map(b => { const ok = got.includes(b[0]); return '<div class="badge' + (ok ? ' ok' : '') + '"><span class="medal" aria-hidden="true">' + (ok ? '✓' : '') + '</span><b>' + esc(b[1]) + '</b><span>' + esc(b[2]) + '</span>' + (ok ? '' : '<span class="sr"> (noch offen)</span>') + '</div>'; }).join('') + '</div>';
 }
 
 let picked = null; // the run chosen on «Heute», else the next open one
@@ -153,22 +159,22 @@ function renderToday() {
   h += '<div class="runs" role="group" aria-label="Läufe dieser Woche">' + wr.map((x, i) => {
     const ok = !!state.done[x.id], on = r && r.id === x.id;
     return '<button class="rchip' + (ok ? ' ok' : '') + (on ? ' on' : '') + '" data-pick="' + x.id + '" aria-pressed="' + on + '"><span class="tick" aria-hidden="true">' + (ok ? '✓' : i + 1) + '</span>' +
-      '<span class="rk">' + esc(KIND[x.k]) + (x.k === 'l' ? ' ★' : '') + '</span><span class="rt">' + esc(x.title) + '</span>' + (ok ? '<span class="sr">, erledigt</span>' : '') + '</button>';
+      '<span class="rk">' + esc(KIND[x.k]) + '</span><span class="rt">' + esc(x.title) + '</span>' + (ok ? '<span class="sr">, erledigt</span>' : '') + '</button>';
   }).join('') + '</div>';
   if (!r) {
-    h += '<div class="card big done"><span class="eyebrow">Diese Woche</span><h2>Woche geschafft!</h2><p>Alle ' + wr.length + ' Läufe erledigt. Nächste Woche geht es weiter' + (w.n < P.weeks.length ? ' mit Woche ' + (w.n + 1) : '') + '.</p>' +
+    h += '<div class="card big done"><span class="eyebrow">Diese Woche</span><h2>Diese Woche ist erledigt</h2><p>Alle ' + wr.length + ' Läufe erledigt. Nächste Woche geht es weiter' + (w.n < P.weeks.length ? ' mit Woche ' + (w.n + 1) : '') + '.</p>' +
       '<button class="go alt" data-yoga>Dehnen · 8 min</button></div>';
   } else {
     const ok = state.done[r.id];
-    h += '<div class="card big k-' + r.k + '"><span class="eyebrow">' + esc(KIND[r.k]) + (r.k === 'l' ? ' · wichtigster Lauf der Woche' : '') + '</span>' +
+    h += '<div class="card big k-' + r.k + '"><span class="eyebrow">' + esc(KIND[r.k]) + '</span>' +
       '<h2>' + esc(r.title) + '</h2><p>' + esc(r.detail) + '</p><p class="meta">' + (r.km ? 'ca. ' : '') + r.min + ' min mit Aufwärmen</p>' +
       (ok ? '<p class="okline">✓ Erledigt am ' + esc(fmtD(ok)) + '</p><button class="lnk" data-undo="' + r.id + '">Doch nicht erledigt</button>'
         : '<button class="go" data-run="' + r.id + '">Lauf starten</button><button class="lnk" data-mark="' + r.id + '">Schon gelaufen, nur abhaken</button>') + '</div>';
   }
   const st = streak(w.n), nb = earned().length;
-  h += '<button class="pills" data-goto="plan"><span><b>' + st + '</b> ' + (st === 1 ? 'Woche' : 'Wochen') + ' in Serie</span><span><b>' + nb + '</b> von ' + BADGES.length + ' Abzeichen</span></button>';
+  h += '<button class="pills" data-goto="plan"><span><b>' + st + '</b> ' + (st === 1 ? 'Woche' : 'Wochen') + ' am Stück dran</span><span><b>' + nb + '</b> von ' + BADGES.length + ' Abzeichen</span></button>';
   h += '<button class="card yoga" data-yoga><span class="eyebrow">Nach dem Lauf</span><b>Dehnen &amp; Yoga · 8 min</b><span>12 Übungen mit Ansage, auch an Tagen ohne Lauf gut.</span></button>' +
-    '<p class="soft small">Nur Zeit für 2 Läufe? Dann den langen Lauf ★ und einen lockeren. <button class="inl" data-goto="plan" data-top="1">Plan anpassen</button></p>';
+    '<p class="soft small">Wenig Zeit diese Woche? Dann zuerst den langen Lauf. <button class="inl" data-goto="plan" data-top="1">Plan anpassen</button></p>';
   el.innerHTML = h;
 }
 
@@ -181,20 +187,20 @@ function renderPlan() {
   P.weeks.forEach(w => { if (!groups.length || groups[groups.length - 1].id !== w.phase) groups.push({ id: w.phase, weeks: [] }); groups[groups.length - 1].weeks.push(w); });
   const total = P.weeks.reduce((a, w) => a + Math.min(weekDone(w), runsOf(w).length), 0), all = P.weeks.reduce((a, w) => a + runsOf(w).length, 0);
   el.innerHTML = cfgCard() + '<div class="card"><span class="eyebrow">Dein Weg</span><div class="bar"><div style="width:' + (total / all * 100).toFixed(1) + '%"></div></div><p class="meta">' + total + ' von ' + all + ' Läufen erledigt · ' + state.yoga.length + '× gedehnt</p></div>' +
-    '<h2 class="hh" id="erfolge">Abzeichen</h2>' + badgeGrid() + '<h2 class="hh">Alle Wochen</h2>' +
+    fixCard() + '<h2 class="hh" id="erfolge">Abzeichen</h2>' + badgeGrid() + '<h2 class="hh">Alle Wochen</h2>' +
     groups.map(g => {
       const ph = P.phases[g.id] || ['', ''], open = g.weeks.some(w => w.n === cur);
       return '<details class="phase"' + (open ? ' open' : '') + '><summary><b>' + esc(ph[0]) + '</b><span>' + esc(fmtS(g.weeks[0].mon) + ' – ' + fmtS(shift(g.weeks[g.weeks.length - 1].mon, 6))) + '</span></summary><p class="soft">' + esc(ph[1]) + '</p>' +
         g.weeks.map(w => '<div class="wrow' + (w.n === cur ? ' now' : '') + '"><div class="wn"><b>W' + w.n + '</b><span>' + esc(fmtS(w.mon)) + '</span>' + (w.easy ? '<i>leicht</i>' : '') + '</div><ul>' +
-          runsOf(w).map(r => '<li class="' + (state.done[r.id] ? 'ok' : '') + '"><span aria-hidden="true">' + (state.done[r.id] ? '✓' : '○') + '</span>' + esc(r.title) + (r.k === 'l' ? ' ★' : '') + (state.done[r.id] ? '<span class="sr"> (erledigt)</span>' : '') + '</li>').join('') + '</ul></div>').join('') + '</details>';
+          runsOf(w).map(r => '<li class="' + (state.done[r.id] ? 'ok' : '') + '"><span aria-hidden="true">' + (state.done[r.id] ? '✓' : '○') + '</span>' + esc(r.title) + (state.done[r.id] ? '<span class="sr"> (erledigt)</span>' : '') + '</li>').join('') + '</ul></div>').join('') + '</details>';
     }).join('');
 }
 function cfgCard() {
   const c = state.cfg;
   const seg = (key, vals) => '<div class="segc" role="radiogroup" aria-label="' + (key === 'per' ? 'Läufe pro Woche' : 'Mein Stand') + '">' + vals.map(([v, l]) => '<button role="radio" data-cfg="' + key + '" data-v="' + v + '" aria-checked="' + (String(c[key]) === String(v)) + '">' + esc(l) + '</button>').join('') + '</div>';
   const hint = c.per === 7 ? 'Tipp: Ein Ruhetag pro Woche hilft dem Körper, stärker zu werden. Mach an dem Tag lieber Dehnen & Yoga.'
-    : c.per >= 4 ? 'Die zusätzlichen Läufe sind locker. Der lange Lauf ★ bleibt der wichtigste.'
-    : c.per === 2 ? 'Mit 2 Läufen: ein lockerer und der lange Lauf ★.' : 'So wie im Plan: 2 lockere Läufe und der lange Lauf ★.';
+    : c.per >= 4 ? 'Die zusätzlichen Läufe sind locker. Am wichtigsten bleibt der lange Lauf.'
+    : c.per === 2 ? 'Mit 2 Läufen: ein lockerer und der lange Lauf.' : 'So wie im Plan: 2 lockere Läufe und der lange Lauf.';
   return '<div class="card cfg" id="meinplan"><span class="eyebrow">Mein Plan</span><h2>So läufst du</h2>' +
     '<div class="lab3">Mein Stand</div>' + seg('level', [['start', 'Einstieg mit Gehpausen'], ['fit', 'Ich laufe schon 30 min']]) +
     '<div class="lab3">Läufe pro Woche</div>' + seg('per', [[2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6'], [7, '7']]) +
@@ -209,7 +215,7 @@ function renderSettings() {
   if (v) v.checked = state.voice;
   if (s) s.checked = state.sound;
 }
-function renderAll() { renderToday(); renderPlan(); renderSettings(); }
+function renderAll() { renderToday(); renderPlan(); renderSettings(); renderGh(); }
 
 // ---------- tabs ----------
 const VIEWS = ['heute', 'plan', 'tipps'];
@@ -232,7 +238,7 @@ document.querySelector('[role=tablist]').addEventListener('keydown', e => {
 // ---------- sound, voice, vibration ----------
 // On iPhone, Web Audio is muted in silent mode; an <audio> element with a short WAV is not, and
 // navigator.audioSession (Safari 17+) can ask for "playback". Beeps therefore use <audio>.
-const VERSION = 'mia-v5';
+const VERSION = 'mia-v7';
 function wavBeep(freq, ms) {
   const rate = 22050, n = Math.round(rate * ms / 1000), buf = new ArrayBuffer(44 + n * 2), d = new DataView(buf);
   const str = (o, t) => { for (let i = 0; i < t.length; i++) d.setUint8(o + i, t.charCodeAt(i)); };
@@ -299,6 +305,132 @@ function speak(text) {
   } catch (e) {}
 }
 
+
+// ---------- optional sync through a file in a private GitHub repo (test) ----------
+// The key is the person's own fine-grained token, kept only on this device (never in the code).
+const GHKEY = 'mia-gh';
+let gh = null, ghTimer = null, ghBusy = false, ghAgain = false;
+try { const g = JSON.parse(localStorage.getItem(GHKEY) || 'null'); if (g && g.repo && g.file && g.token) gh = g; } catch (e) {}
+const saveGh = () => { try { if (gh) localStorage.setItem(GHKEY, JSON.stringify(gh)); else localStorage.removeItem(GHKEY); } catch (e) {} };
+const b64e = t => btoa(unescape(encodeURIComponent(t)));
+const b64d = t => decodeURIComponent(escape(atob(t.replace(/\s/g, ''))));
+const localDoc = () => ({ v: 1, app: 'mia', updated: state.updated || 0, done: state.done, yoga: state.yoga, cfg: state.cfg });
+function ghStatus(t) { const el = document.getElementById('ghMsg'); if (el) el.textContent = t; if (gh) { gh.msg = t; saveGh(); } }
+function ghSoon() { if (!gh) return; clearTimeout(ghTimer); ghTimer = setTimeout(ghSync, 4000); }
+function ghErr(st) { return st === 401 ? 'Schlüssel ungültig oder abgelaufen.' : st === 403 ? 'Der Schlüssel darf in diesem Repo nicht schreiben.' : st === 404 ? 'Repo nicht gefunden, oder der Schlüssel hat keinen Zugriff darauf.' : 'GitHub meldet Fehler ' + st + '.'; }
+async function ghReq(method, body) {
+  return fetch('https://api.github.com/repos/' + gh.repo + '/contents/' + encodeURIComponent(gh.file), {
+    method, cache: 'no-store',
+    headers: Object.assign({ Authorization: 'Bearer ' + gh.token, Accept: 'application/vnd.github+json' }, body ? { 'Content-Type': 'application/json' } : {}),
+    body: body ? JSON.stringify(body) : undefined
+  });
+}
+function applyRemote(d) {
+  const done = {};
+  for (const [id, x] of Object.entries(d.done || {})) if (validId(id) && isDate(x)) done[id] = x;
+  state.done = done;
+  state.yoga = Array.isArray(d.yoga) ? d.yoga.filter(isDate).slice(-400) : [];
+  const c = d.cfg || {};
+  if (c.level === 'start' || c.level === 'fit') state.cfg.level = c.level;
+  if (Number.isInteger(c.per) && c.per >= 2 && c.per <= 7) state.cfg.per = c.per;
+  if (Number.isInteger(c.dur) && (c.dur === 0 || (c.dur >= 15 && c.dur <= 75))) state.cfg.dur = c.dur;
+  state.updated = d.updated || 0;
+  rebuild(); save(false); picked = null; renderAll();
+}
+// Newer document wins; an empty device always takes the stored data first.
+async function ghSync() {
+  if (!gh) return;
+  if (ghBusy) { ghAgain = true; return; }
+  ghBusy = true; ghStatus('Gleiche ab …');
+  try {
+    for (let tries = 0; tries < 3; tries++) {
+      const r = await ghReq('GET');
+      let remote = null, sha;
+      if (r.ok) { const j = await r.json(); sha = j.sha; try { remote = JSON.parse(b64d(j.content || '')); } catch (e) { remote = null; } }
+      else if (r.status !== 404) throw new Error(ghErr(r.status));
+      const empty = !Object.keys(state.done).length && !state.yoga.length;
+      if (remote && remote.app === 'mia' && ((remote.updated || 0) > (state.updated || 0) || (empty && (remote.updated || 0) > 0))) {
+        applyRemote(remote);
+        ghStatus('Daten geladen · ' + new Date().toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' }));
+        break;
+      }
+      if (remote && (remote.updated || 0) === (state.updated || 0)) { ghStatus('Alles abgeglichen · ' + new Date().toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })); break; }
+      const p = await ghReq('PUT', Object.assign({ message: 'Mia: Abgleich', content: b64e(JSON.stringify(localDoc(), null, 1)) }, sha ? { sha } : {}));
+      if (p.ok) { ghStatus('Gespeichert · ' + new Date().toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })); break; }
+      if (p.status === 409 || p.status === 422) continue; // changed in the meantime: load again
+      throw new Error(ghErr(p.status));
+    }
+  } catch (e) {
+    ghStatus(e instanceof TypeError ? 'Kein Internet. Ich versuche es später nochmals.' : e.message);
+  }
+  ghBusy = false;
+  if (ghAgain) { ghAgain = false; ghSoon(); }
+}
+function ghCard() {
+  return '<div class="tip" id="ghsync"><h2>Abgleich zwischen Geräten (Test)</h2>' +
+    (gh ? '<p class="soft">Verbunden mit <b>' + esc(gh.repo) + '</b>, Datei <b>' + esc(gh.file) + '</b>.</p><p class="soft" id="ghMsg" role="status">' + esc(gh.msg || '') + '</p>' +
+      '<button class="sec2" data-gh="sync" style="width:100%">Jetzt abgleichen</button><button class="inl" data-gh="off">Abgleich auf diesem Gerät trennen</button>'
+    : '<p class="soft">Speichert deine Läufe in einer Datei in einem privaten GitHub-Repo. So sind sie auf jedem Gerät gleich. Den Schlüssel gibst du einmal pro Gerät ein, er bleibt auf dem Gerät.</p>' +
+      '<label class="fl">Repo<input id="ghRepo" value="tline09/gymplan-daten" autocomplete="off" autocapitalize="off" spellcheck="false"></label>' +
+      '<label class="fl">Datei<input id="ghFile" value="mia.json" autocomplete="off" autocapitalize="off" spellcheck="false"></label>' +
+      '<label class="fl">Schlüssel (Fine-grained Token)<input id="ghToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label>' +
+      '<button class="sec2" data-gh="on" style="width:100%">Verbinden</button><p class="soft" id="ghMsg" role="status"></p>') + '</div>';
+}
+function renderGh() { const el = document.getElementById('ghsync'); if (el) el.outerHTML = ghCard(); }
+function ghAction(a) {
+  if (a === 'on') {
+    const repo = document.getElementById('ghRepo').value.trim(), file = document.getElementById('ghFile').value.trim(), token = document.getElementById('ghToken').value.trim();
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !/^[\w.-]+\.json$/.test(file) || token.length < 20) { const m = document.getElementById('ghMsg'); if (m) m.textContent = 'Bitte Repo (name/repo), Datei (….json) und Schlüssel prüfen.'; return; }
+    gh = { repo, file, token, msg: '' }; saveGh(); renderGh(); ghSync();
+  } else if (a === 'sync') ghSync();
+  else if (a === 'off') { gh = null; saveGh(); renderGh(); }
+}
+
+// ---------- backup file: export and import ----------
+async function exportData() {
+  const name = 'mia-lauf-sicherung-' + today() + '.json';
+  const text = JSON.stringify(Object.assign(localDoc(), { exported: new Date().toISOString() }), null, 1);
+  const file = new File([text], name, { type: 'application/json' });
+  const msg = document.getElementById('bkMsg');
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Mias Lauf: Sicherung' }); if (msg) msg.textContent = 'Sicherung geteilt.'; return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  if (msg) msg.textContent = 'Sicherung «' + name + '» gespeichert (Downloads bzw. Dateien-App).';
+}
+let pendingImport = null;
+function importFile(f) {
+  const msg = document.getElementById('bkMsg');
+  if (!f) return;
+  if (f.size > 2e6) { msg.textContent = 'Die Datei ist zu gross für eine Sicherung.'; return; }
+  const r = new FileReader();
+  r.onload = () => {
+    let d = null; try { d = JSON.parse(r.result); } catch (e) {}
+    if (!d || d.app !== 'mia' || typeof d.done !== 'object') { msg.textContent = 'Das ist keine Sicherung von Mias Lauf-App.'; return; }
+    pendingImport = d;
+    document.getElementById('bkText').textContent = 'Sicherung mit ' + Object.keys(d.done).length + ' Läufen laden? Die Einträge auf diesem Gerät werden dadurch ersetzt.';
+    document.getElementById('bkConfirm').hidden = false; document.querySelector('[data-bk-no]').focus();
+  };
+  r.readAsText(f);
+}
+
+// ---------- correcting mistakes: reset today or this week ----------
+function resetDays(from, to) {
+  for (const [id, d] of Object.entries(state.done)) if (d >= from && d <= to) delete state.done[id];
+  state.yoga = state.yoga.filter(d => d < from || d > to);
+}
+function resetWeek(w) {
+  for (const r of runsAll(w)) delete state.done[r.id];
+  state.yoga = state.yoga.filter(d => d < w.mon || d > shift(w.mon, 6));
+}
+function fixCard() {
+  return '<div class="card" id="fix"><span class="eyebrow">Vertippt?</span><h2 style="font-size:24px">Zurücksetzen</h2>' +
+    '<p class="soft" style="margin:0">Einzelne Läufe kannst du auf «Heute» mit «Doch nicht erledigt» zurücknehmen.</p>' +
+    '<div class="fixrow"><button class="sec2" data-fix="day">Heute zurücksetzen</button><button class="sec2" data-fix="week">Diese Woche zurücksetzen</button></div>' +
+    '<div class="confirm" id="fixConfirm" hidden><span id="fixText"></span><div class="fixrow"><button class="go" data-fix-yes>Zurücksetzen</button><button class="sec2" data-fix-no>Abbrechen</button></div></div></div>';
+}
+let fixWhat = '';
+
 // ---------- player: a guided run or the stretching ----------
 const PL = document.getElementById('player');
 const BG = [...document.querySelectorAll('body > header, body > nav, body > main')];
@@ -341,7 +473,7 @@ function finish() {
   save(); beep(3, 880);
   G.pocket = false;
   G.fresh = earned().filter(b => !G.before.includes(b));
-  speak(G.kind === 'yoga' ? 'Fertig. Gut gemacht.' : 'Geschafft! Super gemacht.');
+  speak(G.kind === 'yoga' ? 'Fertig. Gut gemacht.' : 'Geschafft. Gut gemacht.');
   renderPlayer();
 }
 function tick() {
@@ -361,9 +493,9 @@ function renderPlayer() {
   const totalLeft = G.segs.slice(G.i + 1).reduce((a, x) => a + x[1], 0);
   let body;
   if (G.finished) {
-    body = '<div class="pl-fin"><div class="pl-big">' + (G.kind === 'yoga' ? 'Fertig!' : 'Geschafft!') + '</div>' +
-      '<p>' + (G.kind === 'yoga' ? 'Gut gedehnt. Deine Beine sagen danke.' : esc(run.title) + ' ist abgehakt.') + '</p>' +
-      (G.fresh && G.fresh.length ? '<div class="newb">' + G.fresh.map(id => { const b = BADGES.find(x => x[0] === id); return '<div><span aria-hidden="true">★</span><b>Neues Abzeichen: ' + esc(b[1]) + '</b><span>' + esc(b[2]) + '</span></div>'; }).join('') + '</div>' : '') +
+    body = '<div class="pl-fin"><div class="pl-big">' + (G.kind === 'yoga' ? 'Fertig' : 'Gut gemacht') + '</div>' +
+      '<p>' + (G.kind === 'yoga' ? 'Gut gedehnt.' : esc(run.title) + ' ist abgehakt.') + '</p>' +
+      (G.fresh && G.fresh.length ? '<div class="newb">' + G.fresh.map(id => { const b = BADGES.find(x => x[0] === id); return '<div><span aria-hidden="true">✓</span><b>Neues Abzeichen: ' + esc(b[1]) + '</b><span>' + esc(b[2]) + '</span></div>'; }).join('') + '</div>' : '') +
       (G.kind === 'run' ? '<button class="go alt" data-pl="yoga">Jetzt dehnen · 8 min</button>' : '') +
       '<button class="go" data-pl="close" data-autofocus>Fertig</button></div>';
   } else {
@@ -432,7 +564,7 @@ document.addEventListener('click', e => {
   if (G && G.pocket) { e.preventDefault(); return; }
   const pb = t.closest('[data-pl]');
   if (pb && G) { plAction(pb); return; }
-  if (t.closest('[data-intro-ok]')) { state.intro = true; save(); document.getElementById('intro').hidden = true; BG.forEach(el => { el.inert = false; }); const g = document.querySelector('.go'); if (g) g.focus(); return; }
+  if (t.closest('[data-intro-ok]')) { state.intro = true; save(false); document.getElementById('intro').hidden = true; BG.forEach(el => { el.inert = false; }); const g = document.querySelector('.go'); if (g) g.focus(); return; }
   if (t.closest('[data-voicetest]')) {
     unlock();
     document.querySelectorAll('#voiceMsg').forEach(m => { m.dataset.on = '1'; });
@@ -441,6 +573,29 @@ document.addEventListener('click', e => {
     state.voice = was;
     setTimeout(() => { const a = SND[990]; if (a) { a.currentTime = 0; a.play().then(() => { diag.beep = 'abgespielt'; showDiag(); }, err => { diag.beep = 'blockiert (' + (err && err.name) + ')'; showDiag(); }); } }, 2200);
     showDiag(); setTimeout(showDiag, 3000);
+    return;
+  }
+  if (t.closest('[data-bk="export"]')) { exportData(); return; }
+  if (t.closest('[data-bk="import"]')) { document.getElementById('bkFile').click(); return; }
+  if (t.closest('[data-bk-no]')) { pendingImport = null; document.getElementById('bkConfirm').hidden = true; return; }
+  if (t.closest('[data-bk-yes]')) {
+    if (pendingImport) { applyRemote(pendingImport); save(); pendingImport = null; }
+    document.getElementById('bkConfirm').hidden = true; document.getElementById('bkMsg').textContent = 'Sicherung geladen.'; return;
+  }
+  const ga = t.closest('[data-gh]');
+  if (ga) { ghAction(ga.dataset.gh); return; }
+  const fx = t.closest('[data-fix]');
+  if (fx) {
+    fixWhat = fx.dataset.fix;
+    const w = curWeek();
+    document.getElementById('fixText').textContent = fixWhat === 'day' ? 'Alle Läufe und das Dehnen von heute (' + fmtD(today()) + ') wieder auf offen setzen?' : 'Alle Läufe und das Dehnen von Woche ' + w.n + ' (' + fmtS(w.mon) + ' – ' + fmtS(shift(w.mon, 6)) + ') wieder auf offen setzen?';
+    document.getElementById('fixConfirm').hidden = false; document.querySelector('[data-fix-no]').focus(); return;
+  }
+  if (t.closest('[data-fix-no]')) { document.getElementById('fixConfirm').hidden = true; return; }
+  if (t.closest('[data-fix-yes]')) {
+    if (fixWhat === 'day') resetDays(today(), today()); else resetWeek(curWeek());
+    picked = null; save(); renderAll();
+    const f = document.getElementById('fix'); if (f) { f.querySelector('p').textContent = 'Zurückgesetzt.'; f.scrollIntoView({ block: 'nearest' }); }
     return;
   }
   const gt = t.closest('[data-goto]');
@@ -463,8 +618,9 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') holdEnd(); });
 document.addEventListener('change', e => {
-  if (e.target.id === 'voice') { state.voice = e.target.checked; save(); if (state.voice) speak('Sprachansage ist an.'); }
-  if (e.target.id === 'sound') { state.sound = e.target.checked; save(); if (state.sound) { unlock(); beep(1, 880); } }
+  if (e.target.id === 'bkFile') { importFile(e.target.files[0]); e.target.value = ''; return; }
+  if (e.target.id === 'voice') { state.voice = e.target.checked; save(false); if (state.voice) speak('Sprachansage ist an.'); }
+  if (e.target.id === 'sound') { state.sound = e.target.checked; save(false); if (state.sound) { unlock(); beep(1, 880); } }
 });
 document.addEventListener('keydown', e => {
   if (!G) return;
@@ -481,12 +637,17 @@ document.addEventListener('keydown', e => {
   }
 });
 let shown = today();
-document.addEventListener('visibilitychange', () => { if (!document.hidden && today() !== shown) { shown = today(); picked = null; renderAll(); } });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (today() !== shown) { shown = today(); picked = null; renderAll(); }
+  ghSync();
+});
 if ('speechSynthesis' in window) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); } catch (e) {} }
 
-window.MIA = { weekNo, get ALLRUNS() { return ALLRUNS; }, YOGA, nextRun, streak, earned, BADGES, state, runsOf, runsAll, rebuild };
+window.MIA = { resetDays, resetWeek, localDoc, applyRemote, weekNo, get ALLRUNS() { return ALLRUNS; }, YOGA, nextRun, streak, earned, BADGES, state, runsOf, runsAll, rebuild };
 renderAll();
-if (!state.intro && !Object.keys(state.done).length) {
+if (gh) ghSync();
+if (!state.intro && !Object.keys(state.done).length && !gh) {
   const it = document.getElementById('intro');
   if (it) { it.hidden = false; BG.forEach(el => { el.inert = true; }); const b = it.querySelector('[data-intro-ok]'); if (b) b.focus(); }
 }
