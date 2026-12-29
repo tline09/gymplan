@@ -9,7 +9,7 @@ Zwei statische Web-Apps (HTML, CSS, JavaScript, ohne Build-Schritt), veröffentl
 /            Trainingsplan 2027 (Timo)
   index.html, app.js, art.js, sw.js, manifest.webmanifest, icons/, anton.woff2
 /mia/        Mias Weg nach Lausanne
-  index.html, app.js, plan.js, yoga-art.js, sw.js, manifest.webmanifest, icons/, bricolage-800.woff2
+  index.html, app.js, plan.js, yoga-art.js, sw.js, manifest.webmanifest, icons/, fraunces-600.woff2
 /wiki/       dieses Wiki
 ```
 
@@ -24,15 +24,15 @@ Zwei statische Web-Apps (HTML, CSS, JavaScript, ohne Build-Schritt), veröffentl
 ## Offline und Updates
 - Der Service Worker lädt mit Internet immer zuerst die neuste Version und speichert sie. Ohne Internet nutzt er die gespeicherte.
 - Nach einem Update die App einmal ganz schliessen und neu öffnen.
-- Bei grösseren Änderungen in `sw.js` die Zeile `const CACHE = …` hochzählen (aktuell Timo `gymplan-v4`, Mia `mia-v3`).
+- Bei grösseren Änderungen in `sw.js` die Zeile `const CACHE = …` hochzählen (aktuell Timo `gymplan-v5`, Mia `mia-v7`).
 
 ## Daten
 | App | Speicher | Schlüssel |
 |---|---|---|
-| Timo | localStorage | `gymplan-kb-v2` (Trainings, Kickboxen, Zyklus, Einstellungen), `gymplan-intro` |
-| Mia | localStorage | `mia-v1` (erledigte Läufe, Dehnen, Einstellungen inkl. «Mein Plan», Einführung gesehen) |
+| Timo | localStorage | `gymplan-kb-v2` (Trainings, Kickboxen, Zyklus, Einstellungen), `gymplan-intro`, `gymplan-gh` (Abgleich, nur auf dem Gerät) |
+| Mia | localStorage | `mia-v1` (erledigte Läufe, Dehnen, Einstellungen inkl. «Mein Plan», Einführung gesehen), `mia-gh` (Abgleich, nur auf dem Gerät) |
 
-Kein Konto, kein Server, keine Analyse. Die Daten verlassen das Gerät nicht.
+Kein Konto, kein Server, keine Analyse. Die Daten verlassen das Gerät nur mit dem freiwilligen [Abgleich über GitHub](Abgleich.md) (privates Repo `gymplan-daten`, eigene Schlüssel).
 
 ## Schriften und Lizenzen
-Anton und Bricolage Grotesque, beide unter der SIL Open Font License 1.1 (Lizenztexte im Repo).
+Anton (Timo) und Fraunces (Mia), beide unter der SIL Open Font License 1.1 (Lizenztexte im Repo).

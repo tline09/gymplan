@@ -9,7 +9,7 @@ Zwei Trainings-Apps für den **Halbmarathon Lausanne am Sonntag, 24. Oktober 202
 
 📖 **Ausführliche Anleitung: [Wiki](wiki/Home.md)** (Erste Schritte, Fokus-Modus, Taschen-Modus, Pläne, Häufige Fragen, Technik)
 
-Die beiden Apps sind unabhängig: Jede speichert ihre Daten nur auf dem eigenen Gerät, es gibt kein Konto und keinen Server.
+Die beiden Apps sind unabhängig: Jede speichert ihre Daten auf dem eigenen Gerät, ohne Konto und ohne Server. Dazu gibt es eine **Sicherungsdatei**, **Heute/Woche zurücksetzen** und einen freiwilligen **Abgleich über ein privates GitHub-Repo** ([Anleitung](wiki/Abgleich.md)).
 
 ---
 
@@ -96,7 +96,7 @@ Als installierte App bleibt der Bildschirm im Fokus-Modus und beim geführten La
 
 - Geänderte Dateien hochladen. Mit Internet laden beide Apps automatisch die neuste Version.
 - Erscheint eine neue Version nicht: App ganz schliessen und neu öffnen, wenn nötig zweimal.
-- Bei grösseren Änderungen in der jeweiligen `sw.js` die Zeile `const CACHE = …` hochzählen (Timo: `gymplan-v4`, Mia: `mia-v5`).
+- Bei grösseren Änderungen in der jeweiligen `sw.js` die Zeile `const CACHE = …` hochzählen (Timo: `gymplan-v5`, Mia: `mia-v7`).
 
 ## Dateien
 
@@ -116,7 +116,7 @@ Als installierte App bleibt der Bildschirm im Fokus-Modus und beim geführten La
     ├── yoga-art.js     Zeichnungen der Dehnübungen
     ├── sw.js           Offline-Betrieb
     ├── manifest.webmanifest, icons/   App-Name und Icons
-    └── bricolage-800.woff2, bricolage-OFL.txt   Schrift Bricolage Grotesque und Lizenz
+    └── fraunces-600.woff2, fraunces-OFL.txt   Schrift Fraunces und Lizenz
 ```
 
 GitHub Pages: **Settings → Pages**, Branch `main`, Ordner `/ (root)`.
@@ -125,4 +125,4 @@ GitHub Pages: **Settings → Pages**, Branch `main`, Ordner `/ (root)`.
 
 Die Pläne ersetzen keine Beratung durch Trainer, Ärztin oder Physiotherapie. Bei Schmerzen, die nach ein paar Tagen nicht weggehen, ärztlich abklären lassen. Training auf eigenes Risiko.
 
-Schriften: Anton und Bricolage Grotesque, beide unter der SIL Open Font License 1.1.
+Schriften: Anton und Fraunces, beide unter der SIL Open Font License 1.1.

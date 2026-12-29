@@ -28,6 +28,6 @@ Adresse in **Safari** öffnen → Teilen → **Zum Home-Bildschirm**. Einmal mit
 | `yoga-art.js` | Zeichnungen der Dehnübungen |
 | `sw.js` | Offline-Betrieb (mit Internet immer die neuste Version) |
 | `manifest.webmanifest`, `icons/` | App-Name und Icons |
-| `bricolage-800.woff2`, `bricolage-OFL.txt` | Schrift Bricolage Grotesque und ihre Lizenz (SIL Open Font License) |
+| `fraunces-600.woff2`, `fraunces-OFL.txt` | Schrift Fraunces und ihre Lizenz (SIL Open Font License) |
 
 Der Plan ersetzt keine ärztliche Beratung.
