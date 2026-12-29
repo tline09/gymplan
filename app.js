@@ -1,4 +1,4 @@
-// Gym-Plan Kickboxen: app logic.
+// Trainingsplan 2027: app logic.
 // Data lives in localStorage and, when the page can use the database, in the viewer's private
 // area data/users/<id>/ (lists/workouts, lists/kick, settings, prefs). Pure helpers are exposed
 // on window.GYM for tests.

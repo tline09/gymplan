@@ -1,4 +1,4 @@
-# Gym-Plan Kickboxen – Web-App für GitHub Pages
+# Trainingsplan 2027 – Web-App für GitHub Pages
 
 Muskelaufbau neben dem Kickboxen, mit Jahresplan zum Halbmarathon Lausanne 2027. Läuft offline und lässt sich auf dem iPhone wie eine App installieren.
 
