@@ -7,6 +7,8 @@ Zwei Trainings-Apps für den **Halbmarathon Lausanne am Sonntag, 24. Oktober 202
 | **Trainingsplan 2027** | Timo: Muskelaufbau im Gym, Kickboxen, Halbmarathon | https://tline09.github.io/gymplan/ |
 | **Mias Weg nach Lausanne** | Mia: Laufplan vom Einstieg bis zum Halbmarathon | https://tline09.github.io/gymplan/mia/ |
 
+📖 **Ausführliche Anleitung: [Wiki](wiki/Home.md)** (Erste Schritte, Fokus-Modus, Taschen-Modus, Pläne, Häufige Fragen, Technik)
+
 Die beiden Apps sind unabhängig: Jede speichert ihre Daten nur auf dem eigenen Gerät, es gibt kein Konto und keinen Server.
 
 ---
@@ -99,6 +101,7 @@ Als installierte App bleibt der Bildschirm im Fokus-Modus und beim geführten La
 ├── sw.js               Offline-Betrieb
 ├── manifest.webmanifest, icons/   App-Name und Icons
 ├── anton.woff2, anton-OFL.txt     Schrift Anton und Lizenz
+├── wiki/               Wiki mit allen Anleitungen
 └── mia/                Mias Weg nach Lausanne (Mia)
     ├── index.html      Seite, Gestaltung, Tipps
     ├── app.js          Logik: Heute, geführter Lauf, Dehnen, Plan
