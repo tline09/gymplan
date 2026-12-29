@@ -1195,6 +1195,7 @@ document.addEventListener('click', e => {
   const vw = t.closest('[data-view]');
   if (vw) { show(vw.dataset.view); scrollTo(0, 0); return; }
   if (t.closest('[data-gl]')) { show('uebersicht'); const g = document.getElementById('begriffe'), h = g.querySelector('h2'); g.scrollIntoView(); h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); return; }
+  if (t.closest('a.home')) { e.preventDefault(); show('heute'); scrollTo(0, 0); return; }
   const tab = t.closest('[role=tab]');
   if (tab) { show(tab.dataset.v); scrollTo(0, 0); return; }
   const btn = t.closest('.set');

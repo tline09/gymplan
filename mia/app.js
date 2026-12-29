@@ -238,7 +238,7 @@ document.querySelector('[role=tablist]').addEventListener('keydown', e => {
 // ---------- sound, voice, vibration ----------
 // On iPhone, Web Audio is muted in silent mode; an <audio> element with a short WAV is not, and
 // navigator.audioSession (Safari 17+) can ask for "playback". Beeps therefore use <audio>.
-const VERSION = 'mia-v8';
+const VERSION = 'mia-v9';
 function wavBeep(freq, ms) {
   const rate = 22050, n = Math.round(rate * ms / 1000), buf = new ArrayBuffer(44 + n * 2), d = new DataView(buf);
   const str = (o, t) => { for (let i = 0; i < t.length; i++) d.setUint8(o + i, t.charCodeAt(i)); };
@@ -615,6 +615,7 @@ document.addEventListener('click', e => {
   if (cf) { const k = cf.dataset.cfg, v = cf.dataset.v; setCfg(c => { c[k] = k === 'per' ? +v : v; }); const again = document.querySelector('[data-cfg="' + k + '"][data-v="' + v + '"]'); if (again) again.focus(); return; }
   const du = t.closest('[data-dur]');
   if (du) { const v = du.dataset.dur; setCfg(c => { c.dur = v === 'plan' ? (c.dur ? 0 : 32) : Math.min(75, Math.max(15, (c.dur || 30) + +v)); }); const again = document.querySelector('[data-dur="' + v + '"]'); if (again) again.focus(); return; }
+  if (t.closest('a.home')) { e.preventDefault(); show('heute'); scrollTo(0, 0); return; }
   const tab = t.closest('[role=tab]');
   if (tab) { show(tab.dataset.v); scrollTo(0, 0); return; }
   const pk = t.closest('[data-pick]');
