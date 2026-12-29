@@ -10,9 +10,9 @@ Laufplan für Mia zum Halbmarathon Lausanne am 24. Oktober 2027. Ziel: gut ankom
 
 Die Daten bleiben auf dem Gerät (kein Konto, kein Server).
 
-## Online stellen
+## Adresse
 
-**Settings → Pages**: Source «Deploy from a branch», Branch `main`, Ordner `/ (root)`, **Save**. Nach 1–2 Minuten läuft die App unter `https://tline09.github.io/miasvorbereitungen/`.
+https://tline09.github.io/gymplan/mia/ (Ordner `mia/` im Repo `gymplan`, siehe README im Hauptordner).
 
 ## Auf dem iPhone installieren
 
