@@ -11,17 +11,23 @@ const VIEWS = ['heute', 'uebersicht', 'jahr', 'verlauf', 'a', 'b'];
 const TABV = ['heute', 'uebersicht', 'jahr', 'verlauf']; // views with a tab; the exercise lists open from «Heute»
 const YEAR = window.YEAR || { race: {}, phases: [], months: [], rules: [] };
 // Leg exercises: in the half-marathon block one set fewer and the weight held, since running and kickboxing load the legs.
-const LEGS = ['squat', 'rdl', 'bss', 'hipthrust'];
+const LEGS = ['legpress', 'legcurl', 'legext', 'calf'];
 const INFO = {
-  a: ['Ganzkörper A', 'Beine, Brust, Rücken'],
-  b: ['Ganzkörper B', 'Beine, Rücken, Schultern, Arme']
+  a: ['Ganzkörper A', 'Beine, Brust, Rücken, Schultern, Bauch'],
+  b: ['Ganzkörper B', 'Beine, Hüfte, Rücken, Brust, Arme, Waden']
 };
 const EXIDS = { a: PLAN.a.map(x => x.k), b: PLAN.b.map(x => x.k) };
 // Exercises of earlier plans: no longer trained, but kept with their history.
 const RETIRED = {
   box: ['Box Jumps', '4 × 3', 'Hocksprünge auf der Stelle'], trap: ['Trap-Bar-Kreuzheben', '4 × 4–5', 'Kreuzheben mit Kurzhanteln oder Kettlebell'],
-  copen: ['Copenhagen Plank', '3 × 20–30 s', 'Copenhagen Plank mit Knie auf der Bank'], calf: ['Wadenheben einbeinig', '3 × 12–15', 'Wadenheben an der Wadenmaschine'],
-  pallof: ['Pallof Press', '3 × 10', 'Pallof Press mit Widerstandsband'], slrdl: ['Einbeiniges Kreuzheben', '3 × 8', 'Rumänisches Kreuzheben beidbeinig']
+  copen: ['Copenhagen Plank', '3 × 20–30 s', 'Copenhagen Plank mit Knie auf der Bank'],
+  pallof: ['Pallof Press', '3 × 10', 'Pallof Press mit Widerstandsband'], slrdl: ['Einbeiniges Kreuzheben', '3 × 8', 'Rumänisches Kreuzheben beidbeinig'],
+  // the free-weight plan of 23 Dec 2026
+  squat: ['Kniebeuge', '4 × 6–10', 'Beinpresse'], dbbench: ['Kurzhantel-Bankdrücken', '3 × 8–12', 'Brustpresse'],
+  rdl: ['Rumänisches Kreuzheben', '3 × 8–10', 'Kreuzheben mit Kurzhanteln'], lateral: ['Seitheben', '3 × 12–15', 'Seitheben am Kabelzug'],
+  landmine: ['Landmine Rotation Press', '3 × 6 pro Seite', 'Kabelzug-Press mit Rotation'], bss: ['Bulgarian Split Squat', '3 × 8–12 pro Bein', 'Ausfallschritte'],
+  pullup: ['Klimmzüge', '4 × 6–10', 'Latzug'], ohp: ['Schulterdrücken mit Kurzhanteln', '3 × 8–12', 'Schulterpresse'],
+  hipthrust: ['Hip Thrust', '3 × 8–12', 'Glute Bridge'], facepull: ['Face Pulls', '3 × 12–15', 'Band Pull-Aparts']
 };
 // The plan of December 2026 (v1 data stored sets by position in it).
 const LEGACY = { a: ['box', 'trap', 'bss', 'copen', 'calf', 'pallof'], b: ['medball', 'landmine', 'pullup', 'slrdl', 'facepull', 'neck'] };
@@ -32,25 +38,26 @@ const ALLEX = [...PLAN.a.map(x => ['a', x]), ...PLAN.b.map(x => ['b', x])];
 
 // How each exercise progresses. dbl: double progression (reps to the top of the range, then more
 // weight); kg: next weight; reps/time: reach a goal; note: a rule in words.
+// feel: the weight follows the report after training (too easy: up one step; twice fine: up; twice
+// too hard: down). note: a rule in words. Steps match the machines' weight stacks.
 const PROG = {
+  kbswing: { type: 'feel', step: 4, text: 'nächste Kettlebell' },
+  legpress: { type: 'feel', step: 5 }, legcurl: { type: 'feel', step: 2.5 }, chestpress: { type: 'feel', step: 2.5 },
+  latpull: { type: 'feel', step: 2.5 }, shoulderpress: { type: 'feel', step: 2.5 }, adductor: { type: 'feel', step: 2.5 },
+  abcrunch: { type: 'feel', step: 2.5 }, legext: { type: 'feel', step: 2.5 }, abductor: { type: 'feel', step: 2.5 },
+  row: { type: 'feel', step: 2.5 }, pecdeck: { type: 'feel', step: 2.5 }, revfly: { type: 'feel', step: 2.5 },
+  arms: { type: 'feel', step: 2.5 }, backext: { type: 'feel', step: 2.5 }, calf: { type: 'feel', step: 5 },
   medball: { type: 'note', text: 'Ball nicht schwerer machen: Tempo zählt.' },
-  squat: { type: 'dbl', step: 2.5 }, dbbench: { type: 'dbl', step: 2, text: 'nächste Kurzhantel' },
-  row: { type: 'dbl', step: 2.5, text: 'eine Stufe höher' }, rdl: { type: 'dbl', step: 2.5 },
-  lateral: { type: 'dbl', step: 1, text: 'nächste Kurzhantel' },
-  neck: { type: 'note', text: 'Ohne Gewicht steigern: +2 Wdh. pro Satz, langsam.' },
-  landmine: { type: 'kg', step: 2.5 }, bss: { type: 'dbl', step: 2, text: 'nächste Kurzhantel' },
-  pullup: { type: 'reps', goal: 10, text: 'Alle Sätze mit 10 Wdh.: Gewicht anhängen oder Band weglassen.' },
-  ohp: { type: 'dbl', step: 2, text: 'nächste Kurzhantel' }, hipthrust: { type: 'dbl', step: 5 },
-  arms: { type: 'dbl', step: 1, text: 'nächste Kurzhantel' },
-  facepull: { type: 'reps', goal: 15, text: 'Alle 3 × 15 sauber: eine Stufe höher.' }
+  neck: { type: 'note', text: 'Ohne Gewicht steigern: +2 Wdh. pro Satz, langsam.' }
 };
 // The exercise to do instead when a machine is taken or missing.
 const ALT = {
-  medball: 'Rotations-Slam mit Slamball', squat: 'Beinpresse', dbbench: 'Brustpresse-Maschine',
-  row: 'Kurzhantel-Rudern einarmig', rdl: 'Rumänisches Kreuzheben mit Kurzhanteln', lateral: 'Seitheben am Kabelzug',
-  neck: 'Nacken-Isometrie mit der Hand', landmine: 'Kabelzug-Press mit Rotation', bss: 'Ausfallschritte rückwärts',
-  pullup: 'Latzug', ohp: 'Schulterpresse-Maschine', hipthrust: 'Glute Bridge am Boden', arms: 'SZ-Curls und Dips',
-  facepull: 'Band Pull-Aparts mit Widerstandsband'
+  kbswing: 'Kreuzheben mit Kurzhanteln, explosiv hoch', legpress: 'Kniebeuge mit Kurzhantel (Goblet)', legcurl: 'Beinbeuger liegend',
+  chestpress: 'Kurzhantel-Bankdrücken', latpull: 'Klimmzüge mit Band', shoulderpress: 'Schulterdrücken mit Kurzhanteln',
+  adductor: 'Seitliche Ausfallschritte', abcrunch: 'Crunches am Kabelzug', neck: 'Nacken-Isometrie mit der Hand',
+  medball: 'Rotations-Slam mit Slamball', legext: 'Ausfallschritte', abductor: 'Seitliches Gehen mit Miniband',
+  row: 'Rudern am Kabelzug', pecdeck: 'Kurzhantel-Fliegende', revfly: 'Face Pulls am Kabelzug',
+  arms: 'SZ-Curls und Trizepsdrücken am Kabel', backext: 'Rückenstrecken am Boden', calf: 'Wadenheben auf einer Stufe'
 };
 for (const [k, r] of Object.entries(RETIRED)) ALT[k] = ALT[k] || r[2];
 // Week plan: Monday first. Kinds and their labels.
@@ -98,6 +105,7 @@ const showN = (s, week, id, ph) => week === 7 ? Math.ceil(nSets(s) / 2) : (id &&
 
 // Bring any stored or synced workout into the current shape (v4); null for anything unusable.
 // v1 keyed sets by position in the plan; v1 and v2 had no per-set time; v3 had no reps, feel, note, alt.
+const RATES = ['leicht', 'passt', 'schwer', 'aus']; // the report after training; 'aus' = skipped
 function normalize(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const date = isDate(raw.date) ? raw.date : null;
@@ -112,7 +120,8 @@ function normalize(raw) {
       kg: x && typeof x.kg === 'number' && isFinite(x.kg) && x.kg >= 0 && x.kg < 1000 ? x.kg : null,
       reps: x && Number.isInteger(x.reps) && x.reps >= 0 && x.reps < 1000 ? x.reps : null,
       done: !!(x && x.done === true),
-      t: x && typeof x.t === 'number' && isFinite(x.t) ? x.t : updated
+      t: x && typeof x.t === 'number' && isFinite(x.t) ? x.t : updated,
+      ...(x && RATES.includes(x.r) ? { r: x.r } : {})
     }));
   }
   const feel = Number.isInteger(raw.feel) && raw.feel >= 1 && raw.feel <= 5 ? raw.feel : null;
@@ -150,11 +159,12 @@ function normKick(raw) {
   return { v: 1, date: raw.date, kind: KICK[raw.kind] ? raw.kind : null, t: num(raw.t) };
 }
 function normPrefs(raw) {
-  const p = { week: DEFAULT_WEEK.slice(), sound: true, swaps: {}, updated: 0 };
+  const p = { week: DEFAULT_WEEK.slice(), sound: true, swaps: {}, dev: {}, updated: 0 };
   if (!raw || typeof raw !== 'object') return p;
   if (Array.isArray(raw.week) && raw.week.length === 7 && raw.week.every(k => KINDS[k]) && !OLD_WEEKS.includes(raw.week.join())) p.week = raw.week.slice();
   if (typeof raw.sound === 'boolean') p.sound = raw.sound;
   if (raw.swaps && typeof raw.swaps === 'object') for (const id of Object.keys(NAMES)) if (raw.swaps[id] === true) p.swaps[id] = true;
+  if (raw.dev && typeof raw.dev === 'object') for (const id of Object.keys(NAMES)) { const v = raw.dev[id]; if (typeof v === 'string' && v.trim()) p.dev[id] = v.trim().slice(0, 8); }
   p.updated = num(raw.updated);
   return p;
 }
@@ -194,6 +204,22 @@ function advice(s, i, past, week, ph) {
     else out.tip = rule.text;
   } else out.tip = rule.text || '';
   return out;
+}
+
+// Weight for next time from the last two reports (a newest, b before): too easy, or twice fine at
+// the same weight: one step up. Twice too hard: one step down. Deload and the running phase hold.
+function suggestFrom(rule, a, b, week, legHold) {
+  const step = rule && rule.step;
+  if (!step) return { kg: a ? a.kg : null, up: 0, tip: (rule && rule.text) || '' };
+  if (!a || a.kg == null) return { kg: null, up: 0, tip: 'Erstes Mal: Gewicht wählen, mit dem alle Wiederholungen sauber gehen und 1–2 übrig wären.' };
+  const r2 = v => Math.round(v * 100) / 100, same = b && b.kg === a.kg;
+  if (week === 7) return { kg: a.kg, up: 0, tip: 'Deload: gleiches Gewicht, halbe Sätze.' };
+  if (legHold) return { kg: a.kg, up: 0, tip: 'Laufphase: Gewicht halten, 1 Satz weniger.' };
+  if (a.r === 'leicht') return { kg: r2(a.kg + step), up: 1, tip: 'Letztes Mal zu leicht: heute ' + fmtKg(r2(a.kg + step)) + ' kg' + (rule.text ? ' (' + rule.text + ')' : '') + '.' };
+  if (a.r === 'passt' && same && b.r === 'passt') return { kg: r2(a.kg + step), up: 1, tip: 'Zweimal gut geschafft: heute ' + fmtKg(r2(a.kg + step)) + ' kg' + (rule.text ? ' (' + rule.text + ')' : '') + '.' };
+  if (a.r === 'schwer' && same && b.r === 'schwer') return { kg: r2(Math.max(a.kg - step, 0)), up: -1, tip: 'Zweimal zu schwer: heute etwas leichter.' };
+  if (a.r === 'schwer') return { kg: a.kg, up: 0, tip: 'Letztes Mal schwer: gleiches Gewicht.' };
+  return { kg: a.kg, up: 0, tip: 'Gleiches Gewicht. Läuft es wieder gut, geht es nächstes Mal hoch.' };
 }
 
 // Warnings from the week plan: heavy legs the day before hard sparring.
@@ -305,7 +331,7 @@ function clearRange(days, kicks, from, to, now) {
   return touched;
 }
 
-window.GYM = { NAMES, RETIRED, phaseAt, LEGS, normalize, merge, canon, nSets, target, secs, numKg, numReps, fmtKg, advice, warning, series, exportText, normPrefs, normKick, showN, PROG, ALT, SCHEMA, DEFAULT_WEEK, gymStreak, badgesFor, BADGES, mergeDocs, clearRange };
+window.GYM = { NAMES, RETIRED, phaseAt, LEGS, normalize, merge, canon, nSets, target, secs, numKg, numReps, fmtKg, advice, warning, series, exportText, normPrefs, normKick, showN, PROG, ALT, SCHEMA, DEFAULT_WEEK, suggestFrom, RATES, gymStreak, badgesFor, BADGES, mergeDocs, clearRange };
 if (!document.getElementById('v-a')) return; // loaded by a test, not the page
 
 // ---------- state ----------
@@ -528,11 +554,11 @@ function renderToday() {
   let h;
   if (gym) {
     const [done, tot] = counts(k), warn = warning(k, d, state.prefs.week), other = k === 'a' ? 'b' : 'a';
-    h = '<div class="hero">' + when + '<h2>' + esc(INFO[k][0]) + '</h2><p>' + esc(INFO[k][1]) + ' · 7 Übungen · ca. 60 min</p>' +
-      (done ? '<div class="prog"><div class="bar"><div style="width:' + (done / tot * 100).toFixed(1) + '%"></div></div><span>' + done + ' / ' + tot + '</span></div>' : '') +
+    h = '<div class="hero">' + when + '<h2>' + esc(INFO[k][0]) + '</h2><p>' + esc(INFO[k][1]) + ' · ' + PLAN[k].length + ' Übungen · ca. 60 min</p>' +
+
       (c && c.week === 7 ? '<p class="warn">Deload-Woche: halbe Sätze, gleiches Gewicht.</p>' : '') +
       (warn ? '<p class="warn">' + esc(warn) + '</p>' : '') +
-      '<button class="go" data-focus="' + k + '">' + (done >= tot ? 'Erledigt · ansehen' : done ? 'Weitermachen' : 'Training starten') + '</button>' +
+      '<button class="go" data-focus="' + k + '">' + (reported(peek(k)) ? 'Erledigt · ansehen' : 'Training starten') + '</button>' +
       '<div class="links"><button class="lnk" data-view="' + k + '">Übungen als Liste</button><button class="lnk" data-focus="' + other + '">Lieber ' + esc(INFO[other][0]) + '</button></div></div>';
   } else {
     const m = YEAR.months.find(x => x.m === d.slice(0, 7)), first = YEAR.phases[0];
@@ -569,57 +595,44 @@ function lastVal(s, i, j, f) {
 }
 function isEditing(el) { const a = document.activeElement; return a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && el.contains(a); }
 
+function setsText(x, d) { const c = cycleWeek(); return Math.max(showN(x.sets, c && c.week, x.k, phaseAt(d)), 1) + x.sets.replace(/^\d+/, ''); }
+// The weight to use today for an exercise, from its last two reports.
+function suggestion(x, d) {
+  const id = x.k, hist = Object.values(state.days).filter(w => w.date < d && setsFor(w, id).some(y => y && y.done)).sort((p, q) => (p.date < q.date ? 1 : -1));
+  const rep = w => { if (!w) return null; const y = setsFor(w, id).find(z => z && z.done); return { kg: y.kg, r: y.r || 'passt' }; };
+  const c = cycleWeek();
+  return suggestFrom(PROG[id], rep(hist[0]), rep(hist[1]), c && c.week, LEGS.includes(id) && legPhase(phaseAt(d)));
+}
+const reported = w => PLAN[w.session].some(x => setsFor(w, x.k).some(y => y && y.r));
+// The list for the gym: everything at a glance, nothing to tap during the training.
 function renderSession(s) {
   const el = document.getElementById('v-' + s);
-  if (isEditing(el)) return; // never rebuild a field that is being edited
-  const w = peek(s), c = cycleWeek(), warn = warning(s, today(), state.prefs.week);
-  el.innerHTML = '<button class="back" data-view="heute">← Heute</button><button class="go" data-focus="' + s + '">Fokus-Modus starten</button>' +
-    '<div class="head"><h2>' + esc(INFO[s][0]) + '</h2><p>' + esc(INFO[s][1]) + ' · ' + esc(fmtD(today())) + ' · ca. 60 min</p>' +
-    '<div class="prog"><div class="bar"><div id="bar-' + s + '"></div></div><span id="cnt-' + s + '"></span></div>' +
-    (c && c.week === 7 ? '<p class="warn">Deload-Woche: Es sind nur halb so viele Sätze vorgesehen, mit dem gleichen Gewicht.</p>' : '') +
+  if (!el) return;
+  const d = today(), w = peek(s), c = cycleWeek(), warn = warning(s, d, state.prefs.week), done = reported(w);
+  el.innerHTML = '<button class="back" data-view="heute">← Heute</button>' +
+    '<div class="head"><h2>' + esc(INFO[s][0]) + '</h2><p class="sub">' + esc(INFO[s][1]) + ' · ca. 60 min · Pausen nach Gefühl</p></div>' +
+    (c && c.week === 7 ? '<p class="warn">Deload-Woche: halbe Sätze, gleiches Gewicht.</p>' : '') +
     (warn ? '<p class="warn">' + esc(warn) + '</p>' : '') +
-    (legPhase(phaseAt(today())) ? '<p class="warn">Halbmarathon-Phase: Beinübungen mit 1 Satz weniger und gleichem Gewicht.</p>' : '') +
-    '<button class="glb" data-gl>Begriffe &amp; Abkürzungen</button></div>' +
-    PLAN[s].map((x, i) => {
-      const arr = setsOf(w, i), tg = target(x.sets), alt = !!w.alt[x.k];
-      return '<article class="ex' + (alt ? ' isalt' : '') + '" id="ex-' + s + '-' + i + '"><div class="pic"><span class="n">' + pad(i + 1) + '</span>' + (ART[x.k] || '') + '</div>' +
-        '<div class="body"><h3>' + esc(x.name) + '</h3>' +
-        (alt ? '<p class="altnow">Heute stattdessen: <b>' + esc(ALT[x.k]) + '</b></p>' : '') +
-        '<div class="chips"><span class="chip k">' + esc(x.sets) + '</span><span class="chip">' + esc(x.pause) + '</span></div>' +
-        lastBlock(s, i) +
-        '<p class="why"><b>Fürs Kickboxen:</b> ' + esc(x.why) + '</p><ul class="cues">' + x.cues.map(cu => '<li>' + esc(cu) + '</li>').join('') + '</ul>' +
-        '<button class="swap" data-swap="' + s + '" data-i="' + i + '" aria-pressed="' + alt + '">' + (alt ? 'Zurück zur Hauptübung' : 'Gerät besetzt? Alternative: ' + esc(ALT[x.k])) + '</button>' +
-        '<div class="sets">' + arr.map((st, j) => {
-          const id = s + '-' + i + '-' + j;
-          return '<div class="sw"><button class="set" data-s="' + s + '" data-i="' + i + '" data-j="' + j + '" aria-pressed="' + !!st.done + '" aria-label="Satz ' + (j + 1) + ' erledigt">' + (j + 1) + '</button>' +
-            '<input class="kg" id="kg-' + id + '" data-s="' + s + '" data-i="' + i + '" data-j="' + j + '" inputmode="decimal" autocomplete="off" aria-label="Satz ' + (j + 1) + ': Gewicht in kg" placeholder="' + esc(lastVal(s, i, j, 'kg') || 'kg') + '" value="' + (st.kg != null ? esc(fmtKg(st.kg)) : '') + '">' +
-            '<input class="rp" id="rp-' + id + '" data-s="' + s + '" data-i="' + i + '" data-j="' + j + '" inputmode="numeric" autocomplete="off" aria-label="Satz ' + (j + 1) + ': ' + (tg.unit === 's' ? 'Sekunden' : 'Wiederholungen') + '" placeholder="' + esc(lastVal(s, i, j, 'reps') || tg.text || tg.unit) + '" value="' + (st.reps != null ? st.reps : '') + '"></div>';
-        }).join('') +
-        '<button class="rest" data-p="' + secs(x.pause) + '" data-name="' + esc(alt ? ALT[x.k] : x.name) + '">Pause</button></div>' +
-        '<span class="unit">Pro Satz: oben kg (leer bei Körpergewicht), unten ' + (tg.unit === 's' ? 'Sekunden' : 'Wiederholungen') + '</span></div></article>';
-    }).join('') +
-    '<div class="sec feel"><div class="lab">Wie war das Training?</div><div class="feelrow" role="group" aria-label="Gefühl">' +
-    [1, 2, 3, 4, 5].map(f => '<button class="fb" data-feel="' + s + '" data-fv="' + f + '" aria-pressed="' + (w.feel === f) + '"><b>' + f + '</b>' + FEEL[f] + '</button>').join('') + '</div>' +
-    '<label class="nl" for="note-' + s + '">Notiz (z. B. «nach Sparring müde», «Schulter zwickt»)</label><textarea id="note-' + s + '" class="notes" data-note="' + s + '" maxlength="500" rows="3">' + esc(w.note || '') + '</textarea>' +
-    (s === 'b' ? '<button class="btn2" data-fin>Runden-Finisher starten: 6 × 30 s / 30 s</button>' : '') + '</div>' +
-    '<button class="reset" data-reset="' + s + '">Heutige Einheit zurücksetzen</button>' +
-    '<div class="confirm" id="rc-' + s + '" hidden><span>Alle Häkchen, Gewichte und Notizen von heute in dieser Einheit löschen, auch auf deinen anderen Geräten?</span>' +
-    '<button class="yes" data-reset-yes="' + s + '">Löschen</button><button class="no" data-reset-no="' + s + '">Abbrechen</button></div>';
-  progress(s);
+    (done ? '<p class="okline">✓ Heute erledigt. Die Gewichte unten gelten fürs nächste Mal.</p>' : '') +
+    '<details class="gx warm"><summary><span class="gn">Aufwärmen · 10 min</span></summary><ol class="wl">' +
+      ['5 min Velo oder Rudergerät', '10 Hüftkreise pro Seite', 'World’s Greatest Stretch, 5 pro Seite', 'An jedem Gerät 1 leichter Satz, wenn es sich steif anfühlt'].map(t => '<li>' + esc(t) + '</li>').join('') + '</ol></details>' +
+    '<ol class="glist">' + PLAN[s].map((x, i) => {
+      const sg = suggestion(x, done ? shift(d, 1) : d), alt = !!state.prefs.swaps[x.k], dev = state.prefs.dev[x.k];
+      const kg = PROG[x.k] && PROG[x.k].step ? (sg.kg != null ? fmtKg(sg.kg) + ' kg' : 'Gewicht wählen') : 'ohne Gewicht';
+      return '<li><details class="gx"><summary><span class="gimg" aria-hidden="true">' + (ART[x.k] || '') + '</span><span class="gtx">' +
+        '<span class="gn">' + (i + 1) + '. ' + esc(alt ? ALT[x.k] : x.name) + '</span>' +
+        '<span class="gm"><b>' + esc(kg) + '</b>' + (sg.up > 0 ? ' <em class="up">↑</em>' : sg.up < 0 ? ' <em class="dn">↓</em>' : '') + ' · ' + esc(setsText(x, d)) + '</span></span>' +
+        (dev ? '<span class="gdev">' + esc(dev) + '</span>' : '') + '</summary><div class="gbody">' +
+        (sg.tip ? '<p class="tip2">' + esc(sg.tip) + '</p>' : '') +
+        '<p>' + esc(x.why) + '</p><ul>' + x.cues.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' +
+        '<div class="grow"><button class="btn2 sm" data-swap2="' + x.k + '">' + (alt ? 'Zurück zu: ' + esc(x.name) : 'Gerät besetzt? ' + esc(ALT[x.k])) + '</button>' +
+        '<label class="devl">Gerät-Nr.<input data-dev="' + x.k + '" value="' + esc(dev || '') + '" maxlength="8" placeholder="z. B. A4" autocomplete="off" autocapitalize="characters"></label></div>' +
+        '</div></details></li>';
+    }).join('') + '</ol>' +
+    '<button class="go" data-report="' + s + '">' + (done ? 'Ergebnis ändern' : 'Training fertig') + '</button>' +
+    '<p class="empty" style="text-align:center;margin-top:8px">Am Schluss kurz markieren, was zu leicht oder zu schwer war.</p>';
 }
-function progress(s) {
-  const w = peek(s);
-  let tot = 0, done = 0;
-  PLAN[s].forEach((x, i) => {
-    const arr = setsOf(w, i), c = arr.filter(y => y.done).length;
-    tot += arr.length; done += c;
-    const ex = document.getElementById('ex-' + s + '-' + i);
-    if (ex) ex.classList.toggle('done', c === arr.length);
-  });
-  const b = document.getElementById('bar-' + s), t = document.getElementById('cnt-' + s);
-  if (b) b.style.width = (tot ? done / tot * 100 : 0) + '%';
-  if (t) t.textContent = done + ' / ' + tot + ' Sätze';
-}
+function progress() {}
 
 // ---------- history ----------
 function renderKickToday() {
@@ -813,241 +826,89 @@ document.getElementById('tplus').onclick = () => {
 document.getElementById('tstop').onclick = () => { clearInterval(tick); tick = null; T.hidden = true; T.classList.remove('work'); say('Timer gestoppt.'); };
 
 
-// ---------- focus mode: one exercise per screen, made for the gym floor ----------
-// The phone can lie on the bench: values are filled in from last time, a set is one big button,
-// the pause starts by itself and ends with a beep, then the next set is on screen.
+// ---------- the report after training: one screen, defaults to «passt» ----------
 const FX = document.getElementById('focus');
-const BG = [...document.querySelectorAll('body > header, body > nav, body > main, #timer')]; // inert while the focus mode is open
-const CIRC = 2 * Math.PI * 100;
-const WARM = ['3 min Seilspringen oder Rudergerät', '10 Hüftkreise pro Seite', 'World’s Greatest Stretch, 5 pro Seite', '15 Band Pull-Aparts', '2 leichte Sätze der ersten Übung'];
-let F = null, fTick = null, wakeLock = null;
-const kgStep = id => (PROG[id] && PROG[id].step) || 2.5;
-const exDone = (s, i) => setsOf(peek(s), i).every(y => y.done);
-
-// What to lift in a set: today's earlier set, else last time (with the progression step when due).
-function suggest(s, i, j) {
-  const x = PLAN[s][i], id = x.k, arr = setsOf(peek(s), i), tg = target(x.sets), st = arr[j];
-  const def = tg.min != null ? tg.min : 10;
-  if (st && (st.kg != null || st.reps != null)) return { kg: st.kg, reps: st.reps != null ? st.reps : def };
-  for (let k = j - 1; k >= 0; k--) if (arr[k].done) return { kg: arr[k].kg, reps: arr[k].reps != null ? arr[k].reps : def };
-  const past = lastWith(id), c = cycleWeek(), a = advice(s, i, past, c && c.week, phaseAt(today()));
-  const pa = past ? setsFor(past, id).filter(y => y && y.done) : [], p = pa[j] || pa[pa.length - 1];
-  let kg = p ? p.kg : null, reps = p && p.reps != null ? p.reps : def;
-  const m = a && a.tip && a.tip.match(/heute ([\d,]+) kg/i);
-  if (m) { kg = numKg(m[1]); reps = def; }
-  return { kg, reps };
-}
-function nextPos() {
-  const s = F.s;
-  let p = F.order.findIndex((i, q) => q > F.pos && !exDone(s, i));
-  if (p < 0) p = F.order.findIndex(i => !exDone(s, i));
-  return p < 0 ? F.order.length : p;
-}
-function curIdx() {
-  if (F.pos < F.order.length && !exDone(F.s, F.order[F.pos])) return F.order[F.pos];
-  F.pos = nextPos();
-  return F.pos < F.order.length ? F.order[F.pos] : null;
-}
-function valsFor(i) {
-  const arr = setsOf(peek(F.s), i), j = arr.findIndex(y => !y.done), key = i + '-' + j;
-  if (F.vk !== key) { F.vk = key; F.vals = suggest(F.s, i, j); }
-  return { arr, j, v: F.vals };
-}
-const load = (v, x) => (v.kg != null ? fmtKg(v.kg) + ' kg × ' : '') + v.reps + (target(x.sets).unit === 's' ? ' s' : ' Wdh.');
-
-function openFocus(s) {
+const BG = [...document.querySelectorAll('body > header, body > nav, body > main, #timer')]; // inert while the report is open
+const RLAB = { aus: 'Ausgelassen', leicht: 'Zu leicht', passt: 'Passt', schwer: 'Zu schwer' };
+let F = null;
+function openReport(s) {
   if (!FX || !PLAN[s]) return;
-  const order = PLAN[s].map((x, i) => i);
-  F = { s, order, pos: 0, rest: null, panel: '', warm: counts(s)[0] === 0, vk: '', vals: null, opener: document.activeElement, before: badgesFor(state.days, state.kicks, state.cycle) };
-  F.pos = order.findIndex(i => !exDone(s, i)); if (F.pos < 0) F.pos = order.length;
-  if (tick) { clearInterval(tick); tick = null; T.hidden = true; }
+  const d = today(), w = peek(s);
+  const rows = PLAN[s].map(x => {
+    const y = setsFor(w, x.k).find(z => z && z.r);
+    const sg = suggestion(x, d);
+    return { id: x.k, kg: y ? y.kg : sg.kg, r: y ? y.r : 'passt' };
+  });
+  F = { s, rows, saved: false, opener: document.activeElement, before: badgesFor(state.days, state.kicks, state.cycle) };
   FX.hidden = false; document.body.classList.add('fx-open'); BG.forEach(el => { el.inert = true; });
-  try { // keep the screen on, where the page may (not inside every frame)
-    const pol = document.permissionsPolicy || document.featurePolicy;
-    if (navigator.wakeLock && !(pol && pol.allowsFeature && !pol.allowsFeature('screen-wake-lock'))) navigator.wakeLock.request('screen').then(l => { wakeLock = l; }, () => {});
-  } catch (e) {}
-  renderFocus();
+  renderReport();
 }
 function closeFocus() {
   if (!F) return;
-  const r = F.rest, op = F.opener;
-  clearInterval(fTick); fTick = null;
+  const op = F.opener;
   F = null; FX.hidden = true; FX.innerHTML = ''; document.body.classList.remove('fx-open'); BG.forEach(el => { el.inert = false; });
-  try { if (wakeLock) wakeLock.release(); } catch (e) {} wakeLock = null;
-  if (r && r.end > Date.now() + 1000) run([{ len: Math.ceil((r.end - Date.now()) / 1000), label: 'Pause · ' + r.name }]);
   renderAll();
   if (op && document.contains(op)) op.focus();
 }
-
-function renderFocus(keep) {
+function renderReport(keep) {
   if (!F) return;
-  const s = F.s, w = peek(s);
-  const dots = F.order.map((i, p) => {
-    const a = setsOf(w, i), d = a.filter(y => y.done).length;
-    return '<button class="fx-dot' + (d === a.length ? ' ok' : d ? ' half' : '') + (p === F.pos && !F.rest && !F.warm ? ' on' : '') + '" data-f="jump" data-p="' + p + '" aria-label="' + esc(PLAN[s][i].name) + (d === a.length ? ', erledigt' : '') + '">' + (p + 1) + '</button>';
-  }).join('');
+  const s = F.s;
   let body;
-  if (F.warm) body = warmScreen();
-  else if (F.rest) body = restScreen();
-  else { const i = curIdx(); body = i == null ? finishScreen() : setScreen(i); }
-  FX.innerHTML = '<div class="fx-in' + (F.rest ? ' resting' : '') + '"><div class="fx-top"><button class="fx-x" data-f="close" aria-label="Fokus-Modus schliessen">✕</button>' +
-    '<div class="fx-dots" role="group" aria-label="Übungen">' + dots + '</div><span class="fx-cnt">Gym ' + s.toUpperCase() + '</span></div>' + body + '</div>';
-  if (!keep) FX.scrollTop = 0; // a new screen starts at the top
+  if (!F.saved) {
+    body = '<div class="fx-main rpt"><h2 id="fxName">Wie lief’s?</h2><p class="sub">Alles steht auf «Passt». Tippe nur an, was anders war.</p>' +
+      F.rows.map((r, i) => {
+        const x = PLAN[s].find(e => e.k === r.id), step = PROG[r.id] && PROG[r.id].step;
+        return '<div class="rrow' + (r.r === 'aus' ? ' off' : '') + '"><div class="rhead"><b>' + esc(state.prefs.swaps[r.id] ? ALT[r.id] : x.name) + '</b>' +
+          (step && r.r !== 'aus' ? '<span class="rkg"><button class="rpm" data-f="minus" data-i="' + i + '" aria-label="Gewicht weniger">−</button><label class="rkgl"><input class="rkgin" data-ki="' + i + '" inputmode="decimal" autocomplete="off" value="' + (r.kg != null ? fmtKg(r.kg) : '') + '" placeholder="–" aria-label="Gewicht in kg für ' + esc(x.name) + '"> kg</label><button class="rpm" data-f="plus" data-i="' + i + '" aria-label="Gewicht mehr">+</button></span>' : '') +
+          '</div><div class="rseg" role="radiogroup" aria-label="' + esc(x.name) + '">' +
+          ['aus', 'leicht', 'passt', 'schwer'].map(v => '<button role="radio" aria-checked="' + (r.r === v) + '" data-f="rate" data-i="' + i + '" data-v="' + v + '">' + RLAB[v] + '</button>').join('') + '</div></div>';
+      }).join('') +
+      '<button class="fx-go" data-f="save" data-autofocus>Speichern</button><button class="fx-link" data-f="close">Abbrechen</button></div>';
+  } else {
+    const d = shift(today(), 1), ups = PLAN[s].filter(x => suggestion(x, d).up > 0);
+    const fresh = badgesFor(state.days, state.kicks, state.cycle).filter(b => !F.before.includes(b)), st = gymStreak(state.days, today());
+    body = '<div class="fx-main fx-fin"><div class="fx-big">Gespeichert</div><p>' + esc(INFO[s][0]) + (st ? ' · ' + st + ' ' + (st === 1 ? 'Woche' : 'Wochen') + ' in Serie' : '') + '</p>' +
+      (ups.length ? '<div class="ups"><b>Nächstes Mal schwerer:</b><ul>' + ups.map(x => '<li>' + esc(x.name) + ': ' + fmtKg(suggestion(x, d).kg) + ' kg</li>').join('') + '</ul></div>' : '<p>Nächstes Mal gleiche Gewichte.</p>') +
+      fresh.map(id => { const b = BADGES.find(z => z[0] === id); return '<div class="newb"><span aria-hidden="true">✓</span><b>Neues Abzeichen: ' + esc(b[1]) + '</b><span>' + esc(b[2]) + '</span></div>'; }).join('') +
+      '<button class="fx-go" data-f="close" data-autofocus>Fertig</button></div>';
+  }
+  FX.innerHTML = '<div class="fx-in"><div class="fx-top"><button class="fx-x" data-f="close" aria-label="Schliessen">✕</button><span class="fx-cnt" style="flex:1;text-align:center;max-width:none">' + esc(INFO[s][0]) + '</span><span style="width:48px"></span></div>' + body + '</div>';
   const el = (keep && FX.querySelector(keep)) || FX.querySelector('[data-autofocus]');
   if (el) el.focus({ preventScroll: true });
-  if (F.rest) drawRest();
 }
-function warmScreen() {
-  return '<div class="fx-main"><div class="fx-no">Zuerst</div><h2 id="fxName">Aufwärmen · 10 min</h2><ol class="fx-list">' +
-    WARM.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol><button class="fx-go" data-f="warmok" data-autofocus>Aufgewärmt, weiter</button>' +
-    '<button class="fx-link" data-f="warmok">Überspringen</button></div>';
-}
-function stepper(k, val, unit, label) {
-  return '<div class="fx-step"><button class="fx-pm" data-f="minus" data-k="' + k + '" aria-label="' + label + ' weniger">−</button>' +
-    '<button class="fx-val" data-f="edit" data-k="' + k + '" aria-label="' + esc(label + ': ' + val + ' ' + unit) + '. Antippen zum Eintippen"><b>' + esc(val) + '</b><span>' + esc(unit) + '</span></button>' +
-    '<button class="fx-pm" data-f="plus" data-k="' + k + '" aria-label="' + label + ' mehr">+</button></div>';
-}
-function setScreen(i) {
-  const s = F.s, x = PLAN[s][i], w = peek(s), tg = target(x.sets), alt = !!w.alt[x.k], { arr, j, v } = valsFor(i);
-  const c = cycleWeek(), a = advice(s, i, lastWith(x.k), c && c.week, phaseAt(today()));
-  const side = (x.sets.match(/pro (Seite|Bein)/) || [''])[0], left = F.order.filter(q => !exDone(s, q)).length;
-  return '<div class="fx-pic">' + (ART[x.k] || '') + '</div><div class="fx-main">' +
-    '<div class="fx-no">Übung ' + (F.pos + 1) + ' von ' + F.order.length + '</div>' +
-    '<h2 id="fxName">' + esc(alt ? ALT[x.k] : x.name) + '</h2>' + (alt ? '<p class="fx-altn">Alternative statt ' + esc(x.name) + '</p>' : '') +
-    '<div class="fx-set"><span>Satz ' + (j + 1) + ' von ' + arr.length + '</span><span class="fx-pips" aria-hidden="true">' + arr.map((y, k) => '<i class="' + (y.done ? 'ok' : k === j ? 'on' : '') + '"></i>').join('') + '</span></div>' +
-    stepper('kg', v.kg == null ? 'ohne' : fmtKg(v.kg), v.kg == null ? 'Gewicht' : 'kg', 'Gewicht') +
-    stepper('reps', String(v.reps), (tg.unit === 's' ? 'Sekunden' : 'Wdh.') + (side ? ' ' + side : '') + ' · Ziel ' + tg.text, tg.unit === 's' ? 'Sekunden' : 'Wiederholungen') +
-    '<button class="fx-go" data-f="done" data-autofocus>Satz geschafft</button>' +
-    (v.kg == null && !lastWith(x.k) && PROG[x.k] && (PROG[x.k].type === 'dbl' || PROG[x.k].type === 'kg')
-      ? '<p class="fx-tip">Erstes Mal: Wähle ein Gewicht, mit dem du das Ziel sauber schaffst und noch 1–2 Wdh. übrig wären. Tippe auf die Zahl, um sie einzutippen. Ab dann füllt die App aus.</p>'
-      : (a && a.tip ? '<p class="fx-tip">' + esc(a.tip) + '</p>' : '')) +
-    '<div class="fx-row"><button class="fx-sm" data-f="panel" data-v="how" aria-expanded="' + (F.panel === 'how') + '">So geht’s</button>' +
-    '<button class="fx-sm" data-f="panel" data-v="busy" aria-expanded="' + (F.panel === 'busy') + '">Gerät besetzt?</button></div>' +
-    (F.panel === 'how' ? '<div class="fx-panel"><ul>' + x.cues.map(cu => '<li>' + esc(cu) + '</li>').join('') + '</ul><p><b>Fürs Kickboxen:</b> ' + esc(x.why) + '</p><p class="fx-small">Pause nach jedem Satz: ' + esc(x.pause) + '</p></div>' : '') +
-    (F.panel === 'busy' ? '<div class="fx-panel">' + (left > 1 ? '<button class="fx-opt" data-f="later">Später machen<span>Erst die nächste Übung, diese kommt am Schluss.</span></button>' : '') +
-      '<button class="fx-opt" data-f="alt">' + (alt ? 'Zurück zur Hauptübung<span>' + esc(x.name) + '</span>' : 'Alternative machen<span>' + esc(ALT[x.k]) + '</span>') + '</button></div>' : '') +
-    '</div>';
-}
-function restScreen() {
-  const s = F.s, i = curIdx();
-  let next = '';
-  if (i != null) {
-    const x = PLAN[s][i], { arr, j, v } = valsFor(i), name = peek(s).alt[x.k] ? ALT[x.k] : x.name;
-    next = j === 0
-      ? '<div class="fx-next"><div class="fx-npic">' + (ART[x.k] || '') + '</div><div><span>Als Nächstes</span><b>' + esc(name) + '</b><em>' + esc(load(v, x)) + '</em></div></div>'
-      : '<div class="fx-next"><div><span>Als Nächstes</span><b>Satz ' + (j + 1) + ' von ' + arr.length + '</b><em>' + esc(load(v, x)) + '</em></div></div>';
+function saveReport() {
+  const s = F.s, d = today(), w = workout(s), now = Date.now(), c = cycleWeek();
+  for (const r of F.rows) {
+    const x = PLAN[s].find(e => e.k === r.id), n = Math.max(showN(x.sets, c && c.week, x.k, phaseAt(d)), 1);
+    w.sets[r.id] = Array.from({ length: n }, () => r.r === 'aus' ? { kg: null, reps: null, done: false, t: now, r: 'aus' } : { kg: r.kg, reps: null, done: true, t: now, r: r.r });
   }
-  return '<div class="fx-rest"><div class="fx-lab">Pause</div><div class="fx-ring"><svg viewBox="0 0 220 220" aria-hidden="true"><circle cx="110" cy="110" r="100" class="bg"/>' +
-    '<circle id="fxRing" cx="110" cy="110" r="100" class="fg" stroke-dasharray="' + CIRC.toFixed(1) + '"/></svg><b id="fxT">0:00</b></div>' + next +
-    '<div class="fx-row"><button class="fx-sm" data-f="more">+15 s</button><button class="fx-go2" data-f="skip" data-autofocus>Weiter</button></div>' +
-    '<button class="fx-link" data-f="undo">Letzten Satz rückgängig</button></div>';
-}
-function finishScreen() {
-  const s = F.s, w = peek(s), [done, tot] = counts(s);
-  const fresh = badgesFor(state.days, state.kicks, state.cycle).filter(b => !F.before.includes(b)), st = gymStreak(state.days, today());
-  return '<div class="fx-main fx-fin"><div class="fx-big">Geschafft</div><p>' + done + ' von ' + tot + ' Sätzen · ' + esc(INFO[s][0]) + (st ? ' · ' + st + ' ' + (st === 1 ? 'Woche' : 'Wochen') + ' in Serie' : '') + '</p>' +
-    fresh.map(id => { const b = BADGES.find(x => x[0] === id); return '<div class="newb"><span aria-hidden="true">✓</span><b>Neues Abzeichen: ' + esc(b[1]) + '</b><span>' + esc(b[2]) + '</span></div>'; }).join('') +
-    '<div class="feel"><div class="lab">Wie war’s?</div><div class="feelrow" role="group" aria-label="Gefühl">' +
-    [1, 2, 3, 4, 5].map(f => '<button class="fb" data-feel="' + s + '" data-fv="' + f + '" aria-pressed="' + (w.feel === f) + '"><b>' + f + '</b>' + FEEL[f] + '</button>').join('') + '</div></div>' +
-    (s === 'b' ? '<button class="fx-sm" data-f="fin">Runden-Finisher starten (optional)</button>' : '') +
-    '<button class="fx-go" data-f="close" data-autofocus>Fertig</button></div>';
-}
-function drawRest() {
-  if (!F || !F.rest) { clearInterval(fTick); fTick = null; return; }
-  const left = Math.max(0, Math.ceil((F.rest.end - Date.now()) / 1000)), t = document.getElementById('fxT'), ring = document.getElementById('fxRing');
-  if (t) t.textContent = fmtT(left);
-  if (ring) ring.style.strokeDashoffset = (CIRC * (1 - left / F.rest.len)).toFixed(1);
-  if (left > 0) return;
-  clearInterval(fTick); fTick = null; F.rest = null;
-  beep(3, 880); say('Pause vorbei. Nächster Satz.');
-  renderFocus();
-  FX.classList.remove('fx-flash'); void FX.offsetWidth; FX.classList.add('fx-flash');
-}
-function doneSet() {
-  const s = F.s, i = curIdx();
-  if (i == null) return;
-  const w = workout(s), arr = setsOf(w, i), j = arr.findIndex(y => !y.done);
-  if (j < 0) return;
-  const x = PLAN[s][i], st = w.sets[x.k][j];
-  st.kg = F.vals.kg; st.reps = F.vals.reps; st.done = true; st.t = Date.now();
+  w.updated = now;
   ensureCycle(); persist(wKey(s)); renderCycle();
-  F.panel = ''; F.undo = { i, j };
-  if (j + 1 >= arr.length) F.pos = nextPos();
-  if (F.pos >= F.order.length) { F.rest = null; beep(2, 1040); renderFocus(); return; }
-  const len = secs(x.pause);
-  F.rest = { end: Date.now() + len * 1000, len, name: x.name };
-  say('Satz gespeichert. Pause.');
-  renderFocus();
-  clearInterval(fTick); fTick = setInterval(drawRest, 250);
-}
-function undoSet() {
-  const u = F.undo; if (!u) return;
-  const w = workout(F.s), st = w.sets[PLAN[F.s][u.i].k][u.j];
-  st.done = false; st.t = Date.now();
-  persist(wKey(F.s));
-  clearInterval(fTick); fTick = null; F.rest = null; F.undo = null; F.vk = '';
-  F.pos = F.order.indexOf(u.i);
-  renderFocus();
-}
-function editValue(b) {
-  const k = b.dataset.k, inp = document.createElement('input');
-  inp.className = 'fx-edit'; inp.inputMode = k === 'kg' ? 'decimal' : 'numeric'; inp.autocomplete = 'off';
-  inp.value = F.vals[k] == null ? '' : (k === 'kg' ? fmtKg(F.vals[k]) : String(F.vals[k]));
-  inp.setAttribute('aria-label', k === 'kg' ? 'Gewicht in kg, leer für ohne Gewicht' : 'Wiederholungen');
-  let gone = false;
-  const done = save => {
-    if (gone) return; gone = true;
-    if (save && F) {
-      if (k === 'kg') F.vals.kg = inp.value.trim() === '' ? null : (numKg(inp.value) ?? F.vals.kg);
-      else { const n = numReps(inp.value); if (n != null) F.vals.reps = n; }
-    }
-    renderFocus('[data-f="edit"][data-k="' + k + '"]');
-  };
-  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); done(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } });
-  inp.addEventListener('blur', () => done(true));
-  b.replaceWith(inp); inp.focus(); inp.select();
+  F.saved = true; renderReport();
 }
 function focusAction(b) {
-  const a = b.dataset.f, k = b.dataset.k;
+  const a = b.dataset.f, i = +b.dataset.i;
   if (a === 'close') return closeFocus();
-  if (a === 'warmok') { F.warm = false; return renderFocus(); }
-  if (a === 'jump') { clearInterval(fTick); fTick = null; F.rest = null; F.warm = false; F.panel = ''; F.pos = +b.dataset.p; return renderFocus(); }
-  if (a === 'done') return doneSet();
-  if (a === 'skip') { clearInterval(fTick); fTick = null; F.rest = null; return renderFocus(); }
-  if (a === 'more') { if (F.rest) { F.rest.end += 15000; F.rest.len += 15; drawRest(); } return; }
-  if (a === 'undo') return undoSet();
-  if (a === 'edit') return editValue(b);
-  if (a === 'panel') { F.panel = F.panel === b.dataset.v ? '' : b.dataset.v; return renderFocus('[data-f="panel"][data-v="' + b.dataset.v + '"]'); }
-  if (a === 'fin') { closeFocus(); return startFinisher(); }
-  const i = curIdx();
-  if (i == null) return;
-  const x = PLAN[F.s][i];
+  if (a === 'save') return saveReport();
+  const r = F.rows[i];
+  if (!r) return;
+  if (a === 'rate') { r.r = b.dataset.v; return renderReport('[data-f="rate"][data-i="' + i + '"][data-v="' + r.r + '"]'); }
   if (a === 'plus' || a === 'minus') {
-    const d = a === 'plus' ? 1 : -1;
-    if (k === 'kg') { const st = kgStep(x.k), v = F.vals.kg; F.vals.kg = v == null ? (d > 0 ? st : null) : (v + d * st <= 0 ? null : Math.round((v + d * st) * 100) / 100); }
-    else F.vals.reps = Math.max(0, (F.vals.reps || 0) + d);
-    return renderFocus('[data-f="' + a + '"][data-k="' + k + '"]');
-  }
-  if (a === 'later') { F.order.push(F.order.splice(F.pos, 1)[0]); F.panel = ''; F.vk = ''; return renderFocus(); }
-  if (a === 'alt') {
-    const w = workout(F.s), on = !w.alt[x.k];
-    if (on) w.alt[x.k] = true; else delete w.alt[x.k];
-    w.altT = Date.now();
-    setPrefs(p => { if (on) p.swaps[x.k] = true; else delete p.swaps[x.k]; });
-    persist(wKey(F.s)); F.panel = ''; return renderFocus();
+    const step = PROG[r.id].step, v = r.kg;
+    r.kg = a === 'plus' ? (v == null ? step : Math.round((v + step) * 100) / 100) : (v == null || v - step <= 0 ? null : Math.round((v - step) * 100) / 100);
+    return renderReport('[data-f="' + a + '"][data-i="' + i + '"]');
   }
 }
 document.addEventListener('keydown', e => {
   if (!F) return;
-  if (e.key === 'Escape' && !e.target.closest('input')) { e.preventDefault(); closeFocus(); return; }
-  if (e.key === 'Tab') { // keep the keyboard inside the focus mode
-    const f = [...FX.querySelectorAll('button,input')].filter(x => !x.disabled);
+  if (e.key === 'Escape') { e.preventDefault(); closeFocus(); return; }
+  if (e.key === 'Tab') {
+    const f = [...FX.querySelectorAll('button,input')];
     if (!f.length) return;
     if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
     else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
   }
 });
-
 
 // ---------- backup file, optional GitHub sync, and resetting today or this week ----------
 const docNow = () => ({ v: 1, app: 'timo', days: state.days, kicks: state.kicks, cycle: state.cycle, cycleUpdated: state.cycleUpdated, prefs: state.prefs });
@@ -1185,10 +1046,14 @@ async function copyHistory() {
 // ---------- events ----------
 document.addEventListener('click', e => {
   const t = e.target;
+  const rpb = t.closest('[data-report]');
+  if (rpb) { openReport(rpb.dataset.report); return; }
+  const sw2 = t.closest('[data-swap2]');
+  if (sw2) { const id = sw2.dataset.swap2; setPrefs(p => { if (p.swaps[id]) delete p.swaps[id]; else p.swaps[id] = true; }); renderAll(); return; }
   const fa = t.closest('[data-f]');
   if (fa && F) { focusAction(fa); return; }
   const fo = t.closest('[data-focus]');
-  if (fo) { openFocus(fo.dataset.focus); return; }
+  if (fo) { show(fo.dataset.focus); scrollTo(0, 0); return; }
   if (t.closest('[data-bk="export"]')) { exportData(); return; }
   if (t.closest('[data-bk="import"]')) { document.getElementById('bkFile').click(); return; }
   const ga = t.closest('[data-gh]'); if (ga) { ghAction(ga.dataset.gh); return; }
@@ -1289,6 +1154,8 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'bkFile') { importFile(t.files[0]); t.value = ''; return; }
+  if (F && t.dataset && t.dataset.ki != null) { const r = F.rows[+t.dataset.ki]; if (r) r.kg = t.value.trim() === '' ? null : (numKg(t.value) ?? r.kg); return; }
+  if (t.dataset && t.dataset.dev) { const id = t.dataset.dev, v = t.value.trim().slice(0, 8); setPrefs(p => { if (v) p.dev[id] = v; else delete p.dev[id]; }); const sum = t.closest('details') && t.closest('details').querySelector('summary'); renderAll(); return; }
   if (t.dataset.wd) { setPrefs(p => { p.week[+t.dataset.wd] = t.value; }); renderWeek(); renderSession('a'); renderSession('b'); }
   else if (t.id === 'sound') { setPrefs(p => { p.sound = t.checked; }); if (t.checked) { unlockAudio(); beep(1, 880); } }
   else if (t.id === 'chartEx') drawChart();

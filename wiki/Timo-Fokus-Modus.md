@@ -1,20 +1,34 @@
-# Fokus-Modus im Gym
+# Im Gym: Liste und Abschluss
 
 [← Wiki](Home.md)
 
-Gemacht für den Gymboden: eine Übung pro Bildschirm, grosse Knöpfe, kaum Entscheidungen. Das Handy kann auf der Bank liegen.
+Gemacht für den Gymboden: Du schaust nur auf die Liste. Getippt wird erst am Schluss.
 
-## Ablauf
-1. **Aufwärmen:** 5 Punkte, dann «Aufgewärmt · los» (oder überspringen).
-2. **Übung:** Bild, Name, «Satz 1 von 4».
-3. **Werte:** Gewicht und Wiederholungen sind vom letzten Mal vorausgefüllt. Ist eine Steigerung dran, steht das neue Gewicht schon drin. Ändern mit **+ / −** oder die Zahl antippen und eintippen.
-4. **«Satz geschafft»** speichert den Satz und startet die Pause.
-5. **Pause:** Der Bildschirm wird dunkel, ein roter Ring läuft ab. «Als Nächstes» zeigt den nächsten Satz. Am Ende Piepton und Vibration, dann erscheint automatisch der nächste Satz. «+15 s», «Weiter» und «Letzten Satz rückgängig» sind möglich.
-6. **Schluss:** «Geschafft!», neue Abzeichen, wie es sich angefühlt hat (1–5), bei Einheit B optional der Runden-Finisher.
+## Im Gym
+1. Auf «Heute» **«Training starten»** tippen. Die Liste der Einheit erscheint.
+2. Jede Übung zeigt Bild, **Gewicht** und **Sätze × Wiederholungen**. Ein ↑ heisst: mehr Gewicht als letztes Mal.
+3. Antippen einer Übung zeigt:
+   - den Tipp zum Gewicht
+   - warum die Übung fürs Kickboxen hilft
+   - die Technik-Punkte
+   - **«Gerät besetzt?»** mit der Alternative
+   - ein Feld für die **Gerät-Nr.** (z. B. A4). Sie erscheint danach rechts in der Liste.
+4. Pausen machst du nach Gefühl, meist 1–2 Minuten. Einen Timer gibt es nicht.
 
-## Hilfen
-- **Nummerierte Kreise oben:** die 7 Übungen. Rot = fertig, halb = angefangen. Antippen springt zur Übung.
-- **So geht's:** Technik-Punkte und warum die Übung fürs Kickboxen hilft.
-- **Gerät besetzt?** «Später machen» (Übung kommt am Schluss) oder «Alternative machen».
-- **Erstes Mal:** Ohne Verlauf erklärt ein Hinweis, wie du das Startgewicht wählst: das Ziel sauber schaffen, 1–2 Wdh. wären noch möglich.
-- **✕ oben links** schliesst den Fokus-Modus. Eine laufende Pause läuft unten weiter.
+## Am Schluss
+1. Unten **«Training fertig»** tippen.
+2. Alles steht auf **«Passt»**. Tippe nur an, was anders war: **Zu leicht**, **Zu schwer** oder **Ausgelassen**.
+3. Stimmt ein Gewicht nicht, tippst du die Zahl an und gibst das richtige ein.
+4. **Speichern.** Danach siehst du, was nächstes Mal schwerer wird, und neue Abzeichen.
+
+## So steigen die Gewichte
+| Letztes Mal | Nächstes Mal |
+|---|---|
+| Zu leicht | ein Schritt mehr (z. B. +2,5 kg, Beinpresse und Waden +5 kg, Kettlebell +4 kg) |
+| Zweimal Passt mit gleichem Gewicht | ein Schritt mehr |
+| Zu schwer | gleiches Gewicht |
+| Zweimal zu schwer | ein Schritt weniger |
+
+In der Deload-Woche und bei den Beinübungen ab dem Halbmarathon-Block bleibt das Gewicht gleich.
+
+Vertippt? Auf der Liste «Ergebnis ändern» oder unter «Verlauf» → «Heute zurücksetzen».

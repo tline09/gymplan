@@ -3,14 +3,14 @@
 [← Wiki](Home.md)
 
 ## Die zwei Einheiten
-**Ganzkörper A** (Di): Medizinball-Rotationswurf · Kniebeuge · Kurzhantel-Bankdrücken · Rudern am Kabelzug · Rumänisches Kreuzheben · Seitheben · Nackentraining
+**Ganzkörper A** (Di): Kettlebell-Swing · Beinpresse · Beinbeuger sitzend · Brustpresse · Latzug · Schulterpresse · Adduktoren · Bauchmaschine · Nacken
 
-**Ganzkörper B** (Fr): Landmine Rotation Press · Bulgarian Split Squat · Klimmzüge · Schulterdrücken mit Kurzhanteln · Hip Thrust · Bizeps & Trizeps (Supersatz) · Face Pulls
+**Ganzkörper B** (Fr): Medizinball-Rotationswurf · Beinstrecker · Abduktoren · Rudern sitzend · Butterfly · Reverse Butterfly · Bizeps & Trizeps am Gerät · Rückenstrecker · Wadenheben
 
-Die erste Übung ist jeweils die Kickbox-Übung: frisch und explosiv. Danach Muskelaufbau, meist 8–12 Wiederholungen bei RPE 8 (1–2 Wdh. im Tank).
+Die erste Übung ist jeweils die Kickbox-Übung: frisch und explosiv. Danach Geräte für den ganzen Körper, meist 3 × 10–12, am Ende des Satzes noch 1–2 Wdh. im Tank. Pausen nach Gefühl.
 
-## Doppelte Progression
-Erst die Wiederholungen bis zum oberen Ende des Ziels steigern. Schaffst du in allen Sätzen das obere Ende, kommt mehr Gewicht (z. B. +2,5 kg bei der Kniebeuge, nächste Kurzhantel beim Bankdrücken). Die App rechnet das aus und füllt es im Fokus-Modus vor.
+## Steigerung
+Nach dem Training markierst du, was zu leicht oder zu schwer war. Daraus rechnet die App das Gewicht fürs nächste Mal (siehe [Im Gym](Timo-Fokus-Modus.md)).
 
 ## 7-Wochen-Zyklus
 | Woche | Inhalt |
@@ -25,4 +25,4 @@ Der Zyklus startet mit dem ersten abgehakten Satz. Nach 14 Tagen Pause schlägt 
 ## Rücksicht auf Kickboxen und Laufen
 - Gym und Kickboxen am selben Tag: mind. 6 h Abstand.
 - Warnung am Tag vor hartem Sparring und vor dem langen Lauf.
-- Ab dem Halbmarathon-Block (28.6.2027): Beinübungen mit 1 Satz weniger und gleichem Gewicht.
+- Ab dem Halbmarathon-Block (28.6.2027): Beinübungen (Beinpresse, Beinbeuger, Beinstrecker, Waden) mit 1 Satz weniger und gleichem Gewicht.

@@ -23,20 +23,18 @@ Die beiden Apps sind unabhängig: Jede speichert ihre Daten auf dem eigenen Ger�
 - **Jahr:** Countdown, Phasen (Grundlage, Aufbau, Halbmarathon-Block, Tapering) und die Läufe pro Monat.
 - **Verlauf:** Zyklus, Kickbox-Log, Fortschrittskurve pro Übung, alle Trainings, Einstellungen, Daten kopieren (für Excel).
 
-**Fokus-Modus fürs Gym** (Knopf «Los geht's» auf «Heute»)
-- Zuerst eine kurze Aufwärm-Liste, dann eine Übung pro Bildschirm.
-- Gewicht und Wiederholungen sind vom letzten Mal vorausgefüllt. Ist eine Steigerung dran, steht das neue Gewicht schon drin. Anpassen mit + / − oder Antippen der Zahl.
-- «Satz geschafft» startet die Pause automatisch: Der Bildschirm wird dunkel, ein Ring läuft ab, am Ende piepst und vibriert es.
-- «Gerät besetzt?»: «Später machen» (Übung kommt am Schluss) oder die Alternative.
-- Oben zeigen nummerierte Kreise die 7 Übungen (rot = fertig); antippen springt hin.
-- Beim ersten Mal ohne Verlauf erklärt ein Hinweis, wie du das Startgewicht wählst.
-- «So geht's» zeigt die Technik-Punkte. Am Schluss: «Geschafft!», neue Abzeichen und wie es sich angefühlt hat.
+**Im Gym** (Knopf «Training starten» auf «Heute»)
+- Eine Liste mit allen 9 Übungen: Bild, Gewicht und Sätze. Während des Trainings musst du nichts tippen, die Pausen machst du nach Gefühl.
+- Antippen einer Übung zeigt Technik-Punkte, den Grund fürs Kickboxen, eine Alternative bei besetztem Gerät und ein Feld für die Gerät-Nr. (z. B. A4).
+- Am Schluss **«Training fertig»**: Alles steht auf «Passt», du tippst nur an, was zu leicht, zu schwer oder ausgelassen war, und korrigierst wenn nötig das Gewicht.
+- Zu leicht oder zweimal «Passt»: Beim nächsten Mal steht ein Schritt mehr Gewicht in der Liste (↑). Zweimal zu schwer: etwas weniger.
 
 **Erfolge:** Wochen-Serie (Wochen hintereinander mit 2× Gym) und 8 Abzeichen (z. B. 10 Trainings, 4 Wochen Serie, 20× Kickboxen, ein ganzer Zyklus). Anzeige auf «Heute», alle Abzeichen unter «Verlauf». Beim ersten Start erklärt eine kurze Einführung die App.
 
 **Trainingslogik**
-- Zwei Ganzkörper-Einheiten (A und B) mit je 7 Übungen, meist 8–12 Wiederholungen.
-- Doppelte Progression: erst die Wiederholungen bis zum oberen Ende steigern, dann mehr Gewicht.
+- Zwei Ganzkörper-Einheiten an Geräten (Sygnum) mit je 9 Übungen, meist 3 × 10–12, ca. 60 min.
+- **A:** Kettlebell-Swing · Beinpresse · Beinbeuger · Brustpresse · Latzug · Schulterpresse · Adduktoren · Bauchmaschine · Nacken
+- **B:** Medizinball-Rotationswurf · Beinstrecker · Abduktoren · Rudern sitzend · Butterfly · Reverse Butterfly · Bizeps & Trizeps · Rückenstrecker · Wadenheben
 - 7-Wochen-Zyklus: Woche 1–2 Einstieg, 3–6 Aufbau, 7 Deload (halbe Sätze).
 - Ab dem Halbmarathon-Block (28.6.2027): Beinübungen mit 1 Satz weniger und gleichem Gewicht.
 - Warnungen am Tag vor dem Sparring und vor dem langen Lauf.
@@ -96,7 +94,7 @@ Als installierte App bleibt der Bildschirm im Fokus-Modus und beim geführten La
 
 - Geänderte Dateien hochladen. Mit Internet laden beide Apps automatisch die neuste Version.
 - Erscheint eine neue Version nicht: App ganz schliessen und neu öffnen, wenn nötig zweimal.
-- Bei grösseren Änderungen in der jeweiligen `sw.js` die Zeile `const CACHE = …` hochzählen (Timo: `gymplan-v9`, Mia: `mia-v11`).
+- Bei grösseren Änderungen in der jeweiligen `sw.js` die Zeile `const CACHE = …` hochzählen (Timo: `gymplan-v10`, Mia: `mia-v11`).
 
 ## Dateien
 

@@ -20,7 +20,7 @@ Beim ersten Start erklärt eine kurze Einführung die App. Danach öffnet sie im
 Andere Tage? Im Tab «Verlauf» unter «Einstellungen» → «Deine Trainingstage».
 
 ## Was «Heute» zeigt
-- **Gym-Tag:** Einheit, Fortschritt und «Los geht's» (startet den [Fokus-Modus](Timo-Fokus-Modus.md)). Daneben «Übungen als Liste» und «Lieber Ganzkörper B».
+- **Gym-Tag:** Einheit und «Training starten» (öffnet die [Liste fürs Gym](Timo-Fokus-Modus.md)). Daneben «Lieber Ganzkörper B».
 - **Kickbox-Tag:** Nach dem Training antippen: Technik/Pads, Sparring leicht oder hart.
 - **Lauftag:** Der Lauf aus dem [Jahresplan](Timo-Jahresplan.md).
 - **Jeder Tag:** «Doch ins Gym?» mit der Einheit, die dran ist.

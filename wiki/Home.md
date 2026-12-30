@@ -14,7 +14,7 @@ Willkommen! Hier steht alles zu den zwei Trainings-Apps für den **Halbmarathon 
 
 ## Trainingsplan 2027 (Timo)
 - [Erste Schritte](Timo-Erste-Schritte.md)
-- [Fokus-Modus im Gym](Timo-Fokus-Modus.md)
+- [Im Gym: Liste und Abschluss](Timo-Fokus-Modus.md)
 - [Trainingslogik: Übungen, Progression, Zyklus](Timo-Trainingslogik.md)
 - [Jahresplan Halbmarathon](Timo-Jahresplan.md)
 - [Verlauf, Erfolge und Einstellungen](Timo-Verlauf.md)
